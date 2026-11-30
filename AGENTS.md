@@ -290,6 +290,14 @@ Não reabrir sem motivo novo:
     e bearer lendo secret/token do próprio endpoint via service role e grava
     `webhook_test_receipts` (RLS admin-only). Nunca usar webhook de saída para
     desfazer pagamento ou acesso.
+34. **Push de venda aprovada: somente admins.** `notify_admins` e
+    `notify_admins_refund` gravam `send_push = true` no aviso interno; o filtro
+    continua sendo `user_roles.role = 'admin'`. `send_whatsapp` segue false nesses
+    avisos automáticos. A fila `notification_deliveries` usa o canal `push` e
+    `sendPushToUser` entrega a todas as inscrições daquele usuário. Chaves VAPID
+    são secrets (`VAPID_PRIVATE_JWK`, `VAPID_SUBJECT`) e a pública vai no build
+    como `VITE_VAPID_PUBLIC_KEY`. No iPhone, push exige PWA adicionada à tela
+    inicial (iOS 16.4+); Safari comum não tem `PushManager`.
 
 ---
 
