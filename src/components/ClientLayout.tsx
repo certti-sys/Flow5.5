@@ -5,8 +5,6 @@ import { ContentHeader } from "@/components/ContentHeader";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { usePlatformSettingsContext } from "@/components/PlatformSettingsProvider";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useGamification } from "@/hooks/useGamification";
-import { LevelUpModal } from "@/components/gamification/LevelUpModal";
 
 interface ClientLayoutProps {
   children: ReactNode;
@@ -48,18 +46,7 @@ export const ClientLayout = ({ children }: ClientLayoutProps) => {
   const defaultCollapsed = settings.sidebar_default_collapsed || false;
   const isMobile = useIsMobile();
 
-    const { showLevelUp, dismissLevelUp, userStats } = useGamification();
-
-    const content = (
-      <>
-        {children}
-        <LevelUpModal 
-          isOpen={showLevelUp} 
-          onClose={dismissLevelUp} 
-          level={userStats?.level || 0} 
-        />
-      </>
-    );
+  const content = <>{children}</>;
 
     // Mobile: Always use horizontal navbar with hamburger menu
     if (isMobile) {

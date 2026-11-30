@@ -51,9 +51,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useHasAccessToCourse } from "@/hooks/useHasAccessToCourse";
 import { useCourseRelease } from "@/hooks/useCourseRelease";
 import { releaseLabel } from "@/lib/release-schedule";
-import { useGamification, Achievement } from "@/hooks/useGamification";
 import { useLessonEngagement } from "@/hooks/useLessonEngagement";
-import { AchievementUnlockedModal } from "@/components/gamification/AchievementUnlockedModal";
+import { useCelebration } from "@/components/gamification/CelebrationProvider";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
@@ -95,10 +94,7 @@ const Lesson = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [newComment, setNewComment] = useState("");
-  const { checkAchievements } = useGamification();
-  const [unlockedAchievement, setUnlockedAchievement] = useState<Achievement | null>(null);
-  const [xpGained, setXpGained] = useState(0);
-  const [showAchievementModal, setShowAchievementModal] = useState(false);
+  const { checkAndCelebrate } = useCelebration();
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingContent, setEditingContent] = useState("");
   const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
@@ -251,17 +247,9 @@ const Lesson = () => {
           duration: 6000,
         });
 
-        try {
-          // Checagem de Conquistas (Badges)
-          const result = await checkAchievements.mutateAsync();
-          if (result?.newlyUnlocked && result.newlyUnlocked.length > 0) {
-            setUnlockedAchievement(result.newlyUnlocked[0]);
-            setXpGained(result.totalXpGained);
-            setShowAchievementModal(true);
-          }
-        } catch (error) {
-          console.error("Error checking achievements:", error);
-        }
+        // Checagem de conquistas: o provider centraliza a fila de celebração
+        // e evita o modal silencioso que existia no auto-check do hook.
+        await checkAndCelebrate();
       } else {
         toast.success("Aula marcada como não concluída");
       }
@@ -855,16 +843,6 @@ const Lesson = () => {
         </div>
       </motion.div>
       </PageContainer>
-
-      {/* Achievement Modal */}
-      {unlockedAchievement && (
-        <AchievementUnlockedModal
-          achievement={unlockedAchievement}
-          xpGained={xpGained}
-          open={showAchievementModal}
-          onClose={() => setShowAchievementModal(false)}
-        />
-      )}
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!commentToDelete} onOpenChange={() => setCommentToDelete(null)}>

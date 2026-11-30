@@ -298,7 +298,7 @@ const Profile = () => {
             </div>
 
             {/* Achievements - Limited to 8 */}
-            <div className="glass-card rounded-[24px] border-white/10 p-6">
+            <div id="conquistas" className="glass-card rounded-[24px] border-white/10 p-6 scroll-mt-24">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-lg font-bold flex items-center gap-2 tracking-tight">
                   <Trophy className="w-5 h-5 text-amber-500" />

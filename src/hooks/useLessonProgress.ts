@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { useCelebration } from '@/components/gamification/CelebrationProvider';
 
 interface LessonProgressData {
   progress_percent: number;
@@ -18,6 +19,7 @@ export const useLessonProgress = (
     completed: false,
   });
   const [loading, setLoading] = useState(true);
+  const { checkAndCelebrate } = useCelebration();
 
   useEffect(() => {
     if (!userId || !lessonId || !courseId) {
@@ -124,10 +126,14 @@ export const useLessonProgress = (
       toast.success('Aula concluída!', {
         description: 'Seu progresso foi salvo.',
       });
+
+      // O fim do vídeo/passagem do player passa por aqui — antes este caminho
+      // nunca checava conquistas, por isso o modal nunca aparecia.
+      await checkAndCelebrate();
     } catch (error) {
       console.error('Error marking lesson as completed:', error);
     }
-  }, [userId, lessonId, courseId, refetchProgress]);
+  }, [userId, lessonId, courseId, refetchProgress, checkAndCelebrate]);
 
   return {
     progress: progress.progress_percent,

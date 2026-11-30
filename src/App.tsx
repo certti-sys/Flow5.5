@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider, QueryCache } from "@tanstack/react-qu
 import { toast } from "sonner";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
+import { CelebrationProvider } from "@/components/gamification/CelebrationProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { PlatformSettingsProvider } from "@/components/PlatformSettingsProvider";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -99,6 +100,7 @@ const App = () => (
             <MotionConfig reducedMotion="user">
             <Sonner />
             <BrowserRouter>
+              <CelebrationProvider>
               <Suspense fallback={<RouteFallback />}>
                 <Routes>
                 <Route path="/" element={<Navigate to="/login" replace />} />
@@ -463,6 +465,7 @@ const App = () => (
                 <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>
+              </CelebrationProvider>
             </BrowserRouter>
             </MotionConfig>
           </TooltipProvider>

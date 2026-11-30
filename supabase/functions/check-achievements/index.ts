@@ -13,6 +13,7 @@ interface Achievement {
   criteria_type: string;
   criteria_value: number;
   xp_reward: number;
+  order_index?: number;
 }
 
 const UserAchievementSchema = z.object({
@@ -114,6 +115,43 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Valores atuais de cada critério — reaproveitados no popup para mostrar
+    // progresso e qual será a próxima conquista do mesmo tipo.
+    const valores: Record<string, number> = {
+      lessons_completed: lessonsCompleted || 0,
+      streak_days: userStats?.current_streak || 0,
+      daily_lessons: userStats?.lessons_today || 0,
+      course_completed: coursesCompleted,
+      comments_count: commentsCount || 0,
+    };
+
+    const todasDesbloqueadas = new Set([...unlockedIds, ...newlyUnlocked.map((a) => a.id)]);
+    const fila = newlyUnlocked.map((a) => {
+      const atual = valores[a.criteria_type] ?? 0;
+      const alvo = a.criteria_value || 1;
+      const proxima = (achievements || [])
+        .filter((x) => x.criteria_type === a.criteria_type && !todasDesbloqueadas.has(x.id))
+        .sort((x, y) => (x.order_index ?? 0) - (y.order_index ?? 0))[0] ?? null;
+
+      return {
+        ...a,
+        unlocked_at: new Date().toISOString(),
+        progress: {
+          current: atual,
+          target: alvo,
+          percent: Math.min(100, Math.round((atual / alvo) * 100)),
+        },
+        next: proxima
+          ? {
+              title: proxima.title,
+              icon: proxima.icon,
+              target: proxima.criteria_value,
+              missing: Math.max(0, proxima.criteria_value - atual),
+            }
+          : null,
+      };
+    });
+
     // Update stats and level
     const totalXp = (userStats?.total_xp || 0) + xpToAdd;
     const newLevel = Math.floor(totalXp / 100) + 1;
@@ -174,10 +212,15 @@ Deno.serve(async (req) => {
 
     return new Response(
       JSON.stringify({
-        newlyUnlocked,
+        // Campos antigos preservados: front existente continua funcionando.
+        newlyUnlocked: fila,
         newLevel,
         totalXp,
-        levelUp: newLevel > oldLevel
+        levelUp: newLevel > oldLevel,
+        // Campos novos para a fila de celebração.
+        queue: fila,
+        xpGained: xpToAdd,
+        xpFromAchievements: xpToAdd,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
