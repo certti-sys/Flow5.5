@@ -7,6 +7,7 @@ import {
   getCachedTheme,
   ColorPalette,
 } from "@/lib/colorGenerator";
+import { applyThemeColorMeta, hslTokenToHex } from "@/lib/theme-color";
 import { useEffect } from "react";
 import { toast } from "sonner";
 
@@ -117,6 +118,11 @@ export const useTheme = () => {
   useEffect(() => {
     if (activeTheme?.color_palette) {
       applyThemeToCSSVariables(activeTheme.color_palette, activeTheme.preset);
+      applyThemeColorMeta(
+        hslTokenToHex(
+          getComputedStyle(document.documentElement).getPropertyValue("--primary"),
+        ),
+      );
       // Update localStorage cache for instant loading next time
       cacheTheme(activeTheme.primary_color, activeTheme.color_palette, activeTheme.preset);
     } else if (activeTheme === null) {
@@ -170,6 +176,13 @@ export const useTheme = () => {
   // Apply temporary preview (doesn't save to database)
   const applyPreview = (palette: ColorPalette, preset?: string | null) => {
     applyThemeToCSSVariables(palette, preset ?? null);
+    applyThemeColorMeta(
+      hslTokenToHex(
+        preset
+          ? getComputedStyle(document.documentElement).getPropertyValue("--primary")
+          : palette[500],
+      ),
+    );
     toast.success("Preview aplicado!", {
       description: "As cores são temporárias. Clique em 'Salvar e Publicar' para manter.",
     });

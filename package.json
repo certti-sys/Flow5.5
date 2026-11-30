@@ -16,6 +16,7 @@
     "check:pdf": "node scripts/check-pdf-viewer.mjs",
     "check:annotations": "node scripts/check-pdf-annotations.mjs",
     "check:achievements": "node scripts/check-achievements.mjs",
+    "check:pwa": "node scripts/check-pwa-manifest.mjs",
     "check:drip-email": "node scripts/check-drip-email.mjs",
     "check:campaign-click": "node scripts/check-campaign-click.mjs",
     "check:webhook-outbound": "node scripts/check-webhook-outbound.mjs",

@@ -38,5 +38,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/manifest.webmanifest",
+      "destination": "https://pbrdmjcpipuatbnkvekz.supabase.co/functions/v1/pwa-manifest"
+    }
   ]
 }

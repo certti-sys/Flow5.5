@@ -298,6 +298,14 @@ Não reabrir sem motivo novo:
     são secrets (`VAPID_PRIVATE_JWK`, `VAPID_SUBJECT`) e a pública vai no build
     como `VITE_VAPID_PUBLIC_KEY`. No iPhone, push exige PWA adicionada à tela
     inicial (iOS 16.4+); Safari comum não tem `PushManager`.
+35. **PWA seguindo a identidade web.** `pwa-manifest` (pública, `verify_jwt=false`)
+    devolve manifesto dinâmico: nome/curto de `platform_settings_public`, cor de
+    `theme_settings` ativo (preset vence manual) e ícones estáticos + favicon
+    quando houver. `vercel.json` reescreve `/manifest.webmanifest` para a edge;
+    `public/manifest.webmanifest` é fallback. `theme-color` é atualizado no
+    bootstrap do `index.html` e pelo `useTheme`. `start_url`, `scope` e `sw.js`
+    não mudam — instalações e inscrições push permanecem válidas. Getfy faz o
+    mesmo em `Configurações → White Label`, com manifest por request.
 
 ---
 

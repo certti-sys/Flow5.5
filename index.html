@@ -56,6 +56,25 @@
           });
         }
 
+        // Mesma cor do manifesto dinâmico: o navegador pinta a barra do app
+        // instalado com o tema da plataforma já na primeira visita.
+        function setThemeColor(v) {
+          if (!v) return;
+          var m = document.querySelector('meta[name="theme-color"]');
+          var cor = v;
+          var partes = v.match(/^([\d.]+)\s+([\d.]+)%\s+([\d.]+)%$/);
+          if (partes) {
+            var h = Number(partes[1]) / 360, s = Number(partes[2]) / 100, l = Number(partes[3]) / 100;
+            var c = (1 - Math.abs(2 * l - 1)) * s;
+            var x = c * (1 - Math.abs((h * 6) % 2 - 1));
+            var m2 = l - c / 2;
+            var rgb = h < 1/6 ? [c,x,0] : h < 2/6 ? [x,c,0] : h < 3/6 ? [0,c,x]
+                    : h < 4/6 ? [0,x,c] : h < 5/6 ? [x,0,c] : [c,0,x];
+            cor = '#' + rgb.map(function(n){ return Math.round((n + m2) * 255).toString(16).padStart(2,'0'); }).join('');
+          }
+          if (m) m.content = cor;
+        }
+
         // ---------- 1) último tema conhecido (instantâneo) ----------
         try {
           var themeCache = localStorage.getItem('activeTheme');
@@ -108,8 +127,12 @@
             .then(function (rows) {
               // Preset global vence a paleta manual; nesse caso não pinta a
               // paleta para não mostrar uma cor que o React vai trocar.
-              if (rows && rows[0] && rows[0].color_palette && !rows[0].preset) {
-                applyPalette(rows[0].color_palette);
+              if (rows && rows[0]) {
+                if (rows[0].color_palette && !rows[0].preset) applyPalette(rows[0].color_palette);
+                setThemeColor(
+                  (rows[0].color_palette && rows[0].color_palette['500']) ||
+                  rows[0].primary_color
+                );
               }
               return rows;
             })
