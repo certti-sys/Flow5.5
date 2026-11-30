@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
       userStats = initialStats;
     }
 
-    const oldLevel = userStats?.level || 1;
+    let oldLevel = userStats?.level || 1;
 
     // Fetch progress data
     const { count: lessonsCompleted } = await supabaseClient.from('user_progress').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('completed', true);
@@ -89,8 +89,7 @@ Deno.serve(async (req) => {
       .select('*', { count: 'exact', head: true })
       .eq('user_id', user.id);
 
-    const newlyUnlocked: Achievement[] = [];
-    let xpToAdd = 0;
+    const candidatos: Achievement[] = [];
 
     for (const achievement of (achievements || [])) {
       if (unlockedIds.has(achievement.id)) continue;
@@ -106,13 +105,7 @@ Deno.serve(async (req) => {
         case 'comments_count': shouldUnlock = (commentsCount || 0) >= criteriaValue; break;
       }
 
-      if (shouldUnlock) {
-        const { error: insertError } = await supabaseClient.from('user_achievements').insert({ user_id: user.id, achievement_id: achievement.id });
-        if (!insertError) {
-          newlyUnlocked.push(achievement);
-          xpToAdd += achievement.xp_reward;
-        }
-      }
+      if (shouldUnlock) candidatos.push(achievement);
     }
 
     // Valores atuais de cada critério — reaproveitados no popup para mostrar
@@ -124,6 +117,31 @@ Deno.serve(async (req) => {
       course_completed: coursesCompleted,
       comments_count: commentsCount || 0,
     };
+
+    // Concessão atômica: a RPC insere com ON CONFLICT DO NOTHING e incrementa
+    // total_xp/level no mesmo statement. O XP devolvido é o das linhas
+    // realmente inseridas, não a soma otimista da edge.
+    let inseridos: string[] = [];
+    let xpToAdd = 0;
+    let totalXp = userStats?.total_xp || 0;
+    let newLevel = userStats?.level || 1;
+
+    if (candidatos.length) {
+      const { data: grant, error: grantError } = await supabaseClient.rpc('grant_achievements', {
+        p_user_id: user.id,
+        p_ids: candidatos.map((a) => a.id),
+      });
+      if (grantError) throw grantError;
+
+      inseridos = (grant?.inserted ?? []) as string[];
+      xpToAdd = grant?.xp ?? 0;
+      totalXp = grant?.totalXp ?? totalXp;
+      newLevel = grant?.level ?? newLevel;
+      oldLevel = grant?.oldLevel ?? oldLevel;
+    }
+
+    const inseridosSet = new Set(inseridos);
+    const newlyUnlocked = candidatos.filter((a) => inseridosSet.has(a.id));
 
     const todasDesbloqueadas = new Set([...unlockedIds, ...newlyUnlocked.map((a) => a.id)]);
     const fila = newlyUnlocked.map((a) => {
@@ -151,12 +169,6 @@ Deno.serve(async (req) => {
           : null,
       };
     });
-
-    // Update stats and level
-    const totalXp = (userStats?.total_xp || 0) + xpToAdd;
-    const newLevel = Math.floor(totalXp / 100) + 1;
-    
-    await supabaseClient.from('user_stats').update({ total_xp: totalXp, level: newLevel }).eq('user_id', user.id);
 
     // --- NOTIFICATIONS DISPATCH ---
     const notify = async (type: string, variables: any) => {

@@ -179,115 +179,24 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'mark_completed') {
-      // 1. Check if already completed to avoid double XP award
-      const { data: currentProgress } = await supabase
-        .from('user_progress')
-        .select('completed')
-        .eq('user_id', user.id)
-        .eq('lesson_id', lessonId)
-        .maybeSingle();
+      // Toda a escrita (progresso, XP, streak e aulas do dia) acontece na RPC:
+      // upsert + leitura-modifica-escrita num único ponto atômico, com lock de
+      // linha em user_stats. Antes, duas chamadas paralelas podiam dar 100 XP.
+      const { data: resultado, error: rpcError } = await supabaseAdmin.rpc(
+        'complete_lesson',
+        { p_user_id: user.id, p_lesson_id: lessonId, p_course_id: courseId },
+      );
+      if (rpcError) throw rpcError;
 
-      const isFirstTime = !currentProgress?.completed;
-
-      const { data, error } = await supabase
-        .from('user_progress')
-        .upsert({
-          user_id: user.id,
-          lesson_id: lessonId,
-          course_id: courseId,
-          progress_percent: 100,
-          completed: true,
-          last_watched_at: new Date().toISOString(),
-          completed_at: new Date().toISOString(),
-        }, { onConflict: 'user_id,lesson_id' })
-        .select('progress_percent, completed, last_watched_at')
-        .maybeSingle();
-
-      if (error) throw error;
-
-      let xpGained = 0;
-      if (isFirstTime) {
-        xpGained = 50; // Standard XP per lesson
-        
-        logger.info(`Awarding XP for first completion`, { userId: user.id, lessonId, xp: xpGained });
-
-        // Fetch current stats
-        const { data: stats, error: statsError } = await supabaseAdmin
-          .from('user_stats')
-          .select('total_xp, level, lessons_today, last_activity_date, current_streak, best_streak')
-          .eq('user_id', user.id)
-          .maybeSingle();
-        if (statsError) logger.error('Error reading user_stats', statsError);
-
-        const today = new Date().toISOString().split('T')[0];
-        
-        if (!stats) {
-          // Initialize stats if missing
-          const newXp = xpGained;
-          const newLevel = Math.floor(newXp / 100) + 1;
-          const { error: statsInsertError } = await supabaseAdmin.from('user_stats').insert({
-            user_id: user.id,
-            total_xp: newXp,
-            level: newLevel,
-            current_streak: 1, // Start streak
-            best_streak: 1,
-            lessons_today: 1,
-            last_activity_date: today
-          });
-          if (statsInsertError) {
-            logger.error('Error initializing user_stats', statsInsertError);
-          }
-        } else {
-          // Update existing stats
-          const newTotalXp = (stats.total_xp || 0) + xpGained;
-          const newLevel = Math.floor(newTotalXp / 100) + 1;
-          
-          let newStreak = stats.current_streak || 0;
-          let newBestStreak = stats.best_streak || 0;
-          
-          if (!stats.last_activity_date) {
-            newStreak = 1;
-          } else {
-            const lastDate = new Date(stats.last_activity_date);
-            const currentDate = new Date(today);
-            const diffTime = Math.abs(currentDate.getTime() - lastDate.getTime());
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-            
-            if (diffDays === 1) {
-              // Consecutive day!
-              newStreak += 1;
-            } else if (diffDays > 1) {
-              // Streak broken
-              newStreak = 1;
-            }
-            // If diffDays === 0, it's the same day, streak doesn't change
-          }
-
-          if (newStreak > newBestStreak) {
-            newBestStreak = newStreak;
-          }
-
-          const isNewDay = stats.last_activity_date !== today;
-          const newLessonsToday = isNewDay ? 1 : (stats.lessons_today || 0) + 1;
-          
-          const { error: statsUpdateError } = await supabaseAdmin.from('user_stats').update({
-            total_xp: newTotalXp,
-            level: newLevel,
-            current_streak: newStreak,
-            best_streak: newBestStreak,
-            lessons_today: newLessonsToday,
-            last_activity_date: today,
-            updated_at: new Date().toISOString()
-          }).eq('user_id', user.id);
-          if (statsUpdateError) {
-            logger.error('Error updating user_stats', statsUpdateError);
-          }
-        }
-      }
+      const resposta = (resultado ?? {}) as { data?: unknown; xpGained?: number };
+      logger.info('Aula concluida via RPC', { userId: user.id, lessonId, xp: resposta.xpGained ?? 0 });
 
       return new Response(
-        JSON.stringify({ data, xpGained }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({
+          data: resposta.data ?? {},
+          xpGained: resposta.xpGained ?? 0,
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
 

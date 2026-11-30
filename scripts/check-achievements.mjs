@@ -13,6 +13,9 @@ const modal = rule('src/components/gamification/AchievementCelebrationModal.tsx'
 const lesson = rule('src/pages/Lesson.tsx');
 const progress = rule('src/hooks/useLessonProgress.ts');
 const app = rule('src/App.tsx');
+const migration = rule('supabase/migrations/20261130130000_gamification_integrity.sql');
+const lessonEdge = rule('supabase/functions/lesson-progress/index.ts');
+const retention = rule('supabase/functions/retention-cron/index.ts');
 
 const offered = [...front.matchAll(/value:\s*"([a-z_]+)"/g)].map((m) => m[1]);
 const handled = [...edge.matchAll(/case\s+'([a-z_]+)'/g)].map((m) => m[1]);
@@ -41,5 +44,15 @@ assert.ok(progress.includes('checkAndCelebrate'), 'fim de vídeo não dispara a 
 assert.ok(modal.includes('Compartilhar conquista'), 'modal sem compartilhar');
 assert.ok(modal.includes('Ver meus troféus'), 'modal sem link para a galeria');
 assert.ok(modal.includes('temProxima'), 'modal sem fila de conquistas');
+
+// Integridade do motor (Fase 2).
+assert.ok(migration.includes('user_progress_user_id_lesson_id_key'), 'sem UNIQUE em user_progress');
+assert.ok(migration.includes('user_achievements_user_id_achievement_id_key'), 'sem UNIQUE em user_achievements');
+assert.ok(migration.includes('complete_lesson'), 'sem RPC de conclusão atômica');
+assert.ok(migration.includes('grant_achievements'), 'sem RPC de concessão atômica');
+assert.ok(migration.includes('reset-daily-lessons'), 'sem reset diário de lessons_today');
+assert.ok(lessonEdge.includes("'complete_lesson'"), 'lesson-progress não usa a RPC atômica');
+assert.ok(edge.includes("'grant_achievements'"), 'check-achievements não usa a RPC atômica');
+assert.ok(retention.includes('hojeBrasilia'), 'retention-cron ainda usa UTC');
 
 console.log(`ok — ${offered.length} critérios, fila de celebração e XP da conquista contratados`);

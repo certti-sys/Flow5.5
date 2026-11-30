@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { logger } from "../_shared/logger.ts";
 import { enqueueEmail } from "../_shared/email-queue.ts";
+import { hojeBrasilia } from "../_shared/brazil-date.ts";
 
 Deno.serve(async (req) => {
   try {
@@ -11,8 +12,11 @@ Deno.serve(async (req) => {
 
     logger.info("Starting retention cron check...");
 
-    const today = new Date().toISOString().split('T')[0];
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    // Mesmo fuso do drip/das assinaturas: o "dia do aluno" não pode mudar
+    // às 21h como acontecia quando a data vinha do UTC.
+    const today = hojeBrasilia();
+    const yesterday = new Date(Date.now() - 86400000)
+      .toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 
     // Find users whose streak is at risk:
     // 1. Last active was yesterday

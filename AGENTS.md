@@ -75,7 +75,7 @@ Tabelas centrais:
 | Catálogo | `products`, `courses`, `modules`, `lessons`, `lesson_materials` |
 | Vendas | `orders`, `order_items`, `payments`, `coupons`, `coupon_usage` |
 | Aluno | `user_progress`, `user_course_access`, `user_course_categories`, `lesson_likes`, `lesson_pdf_annotations` |
-| Gamificação | `achievements`, `user_achievements`, `xp_transactions`, `levels` |
+| Gamificação | `achievements`, `user_achievements`, `user_stats` (XP e nível derivado; não há `xp_transactions`/`levels`) |
 | Funil | `cart_leads`, `cart_recovery_settings`, `email_logs`, `whatsapp_logs` |
 | Integrações | `integrations`, `webhook_endpoints`, `webhook_deliveries`, `gateway_credentials` |
 | Aparência | `theme_settings`, `platform_settings`, `carousels` |
@@ -134,7 +134,8 @@ já manda em todas). Origem fora de `_shared/cors.ts` → 403.
 | `drip-release-email` | 1 e-mail/aluno/dia com conteúdo liberado; `dryRun` homologa sem enviar |
 | `subscription-reminders` | 3 avisos de assinatura (vencimento, renovação, confirmação); `dryRun` |
 | `webhook-test-receiver` | Destinatário interno de homologação: valida HMAC/bearer e grava receipt |
-| `dispatch-*`, `retention-cron`, `check-achievements`, `check-course-access`, `sys-health` | Jobs |
+| `dispatch-*`, `retention-cron`, `check-course-access`, `sys-health` | Jobs |
+| `check-achievements` | Edge chamada pelo front; concede conquistas via `grant_achievements` e devolve a fila de celebração |
 
 `payment-ops` é a **única** implementação de cobrança. Qualquer fluxo novo
 (upsell, bump, recompra) reusa ela em vez de falar com gateway. Ainda **não**
@@ -246,6 +247,14 @@ Não reabrir sem motivo novo:
     admite `criteria_type` livre, `npm run check:achievements` garante que
     todo critério do Select existe no switch da edge. Nunca gravar
     `user_progress` direto: streak, XP e conquistas passam por `lesson-progress`.
+    Conclusão de aula é atômica na RPC `complete_lesson` (xmax detecta primeira
+    conclusão); concessão é atômica em `grant_achievements` (ON CONFLICT DO
+    NOTHING + incremento de XP no mesmo statement). `user_progress` e
+    `user_achievements` têm UNIQUE, e `reset-daily-lessons` (03:00 UTC) zera
+    `lessons_today` para o `retention-cron` das 21:00 UTC funcionar. Dia do aluno
+    em `America/Sao_Paulo` via `_shared/brazil-date.ts`. O popup de conquista é
+    uma fila única em `CelebrationProvider`: vídeo, botão/PDF e auto-check
+    disparam a mesma edge, sem dois dialogs concorrentes.
 30. **Assinaturas: modelo HÍBRIDO, decidido pelo usuário.**
     Periodicidade é configuração do produto: mensal, trimestral, semestral ou
     anual. Nem todo gateway faz cobrança recorrente — o produto só pode
