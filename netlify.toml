@@ -1,0 +1,9 @@
+# Netlify: manifesto PWA same-origin apontando para a edge (start_url/scope
+# resolvem contra a origem do manifesto — exigência do Chrome). Vercel usa
+# vercel.json, Dokploy usa nginx.conf, Cloudflare Pages fica com o arquivo
+# estático de fallback (public/manifest.webmanifest) porque o _redirects do
+# Pages só faz proxy de URL relativa.
+[[redirects]]
+  from = "/manifest.webmanifest"
+  to = "https://pbrdmjcpipuatbnkvekz.supabase.co/functions/v1/pwa-manifest"
+  status = 200

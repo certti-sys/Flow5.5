@@ -6,9 +6,11 @@
     <title>EduStream - Plataforma de Ensino a Distância</title>
     <meta name="description" content="Aprenda com os melhores cursos online. Plataforma moderna de ensino a distância com experiência premium." />
     <meta name="author" content="EduStream" />
-    <!-- Manifesto dinâmico direto da edge: o servidor de produção (nginx na
-         VPS) não aplica rewrites do vercel.json. CORS * já está na edge. -->
-    <link rel="manifest" href="https://pbrdmjcpipuatbnkvekz.supabase.co/functions/v1/pwa-manifest" />
+    <!-- Manifesto same-origin: start_url/scope resolvem contra a origem do
+         manifesto (exigência do Chrome) e o CSP default-src 'self' bloqueia
+         fetch cross-origin. Cada host serve via proxy/rewrite: nginx (Dokploy),
+         vercel.json (Vercel), _redirects (Netlify). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#8b5cf6" />
     <!-- iOS: só recebe Web Push quando instalado na tela de início (16.4+). -->
     <meta name="mobile-web-app-capable" content="yes" />

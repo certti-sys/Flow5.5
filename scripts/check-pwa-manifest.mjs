@@ -32,10 +32,12 @@ assert.ok(
   'Vercel sem rewrite do manifesto',
 );
 assert.ok(html.includes('setThemeColor('), 'sem theme-color na primeira pintura');
-// Produção é nginx na VPS (não Vercel): o link precisa apontar direto para a edge.
+// Produção é nginx na VPS (não Vercel): manifesto precisa ser same-origin
+// (start_url/scope resolvem contra a origem do manifesto) e cada host faz o
+// proxy/rewrite para a edge. CSP default-src 'self' também bloquearia cross-origin.
 assert.ok(
-  html.includes('href="https://pbrdmjcpipuatbnkvekz.supabase.co/functions/v1/pwa-manifest"'),
-  'link do manifesto não aponta para a edge',
+  html.includes('<link rel="manifest" href="/manifest.webmanifest" />'),
+  'link do manifesto não é same-origin',
 );
 assert.ok(hook.includes('applyThemeColorMeta(') && hook.includes('hslTokenToHex('), 'React não atualiza theme-color');
 assert.ok(sw.includes('self.addEventListener("push"') && sw.includes('self.registration.showNotification'), 'SW de push alterado');
