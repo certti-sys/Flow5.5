@@ -6,7 +6,9 @@
     <title>EduStream - Plataforma de Ensino a Distância</title>
     <meta name="description" content="Aprenda com os melhores cursos online. Plataforma moderna de ensino a distância com experiência premium." />
     <meta name="author" content="EduStream" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Manifesto dinâmico direto da edge: o servidor de produção (nginx na
+         VPS) não aplica rewrites do vercel.json. CORS * já está na edge. -->
+    <link rel="manifest" href="https://pbrdmjcpipuatbnkvekz.supabase.co/functions/v1/pwa-manifest" />
     <meta name="theme-color" content="#8b5cf6" />
     <!-- iOS: só recebe Web Push quando instalado na tela de início (16.4+). -->
     <meta name="mobile-web-app-capable" content="yes" />

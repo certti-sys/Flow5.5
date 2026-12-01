@@ -22,6 +22,11 @@ assert.ok(
   'Vercel sem rewrite do manifesto',
 );
 assert.ok(html.includes('setThemeColor('), 'sem theme-color na primeira pintura');
+// Produção é nginx na VPS (não Vercel): o link precisa apontar direto para a edge.
+assert.ok(
+  html.includes('href="https://pbrdmjcpipuatbnkvekz.supabase.co/functions/v1/pwa-manifest"'),
+  'link do manifesto não aponta para a edge',
+);
 assert.ok(hook.includes('applyThemeColorMeta(') && hook.includes('hslTokenToHex('), 'React não atualiza theme-color');
 assert.ok(sw.includes('self.addEventListener("push"') && sw.includes('self.registration.showNotification'), 'SW de push alterado');
 

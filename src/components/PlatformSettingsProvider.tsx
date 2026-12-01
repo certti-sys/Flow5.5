@@ -101,6 +101,9 @@ export const PlatformSettingsProvider = ({ children }: { children: ReactNode }) 
   useLayoutEffect(() => {
     if (!isLoading && settings.page_title) {
       document.title = settings.page_title;
+      // iOS usa este meta (não o manifest) como nome na tela inicial.
+      const apple = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
+      if (apple) apple.content = settings.page_title;
     }
   }, [isLoading, settings.page_title]);
 
