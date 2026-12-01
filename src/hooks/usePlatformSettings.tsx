@@ -39,6 +39,12 @@ export interface PlatformSettings {
   monitoring_sentry_dsn: string | null;
   monitoring_sentry_active: boolean;
   monitoring_internal_logs_active: boolean;
+  pwa_name: string | null;
+  pwa_short_name: string | null;
+  pwa_description: string | null;
+  pwa_theme_color: string | null;
+  pwa_icon_192_url: string | null;
+  pwa_icon_512_url: string | null;
 }
 
 const defaultSettings: Partial<PlatformSettings> = {

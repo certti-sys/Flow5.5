@@ -9,7 +9,7 @@ import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
-import { Info, Loader2, Save, Send, Link, Monitor, Layout as LayoutIcon, Image as ImageIcon, Heart, Palette, Award } from "lucide-react";
+import { Info, Loader2, Save, Send, Link, Monitor, Layout as LayoutIcon, Image as ImageIcon, Heart, Palette, Award, Smartphone } from "lucide-react";
 import { ImageUploadField } from "./ImageUploadField";
 import { usePlatformSettings, PlatformSettings } from "@/hooks/usePlatformSettings";
 import { motion } from "framer-motion";
@@ -49,6 +49,12 @@ const pickFormData = (settings: Partial<PlatformSettings>): Partial<PlatformSett
   certificates_enabled: settings.certificates_enabled,
   login_background_url: settings.login_background_url,
   login_overlay_opacity: settings.login_overlay_opacity,
+  pwa_name: settings.pwa_name,
+  pwa_short_name: settings.pwa_short_name,
+  pwa_description: settings.pwa_description,
+  pwa_theme_color: settings.pwa_theme_color,
+  pwa_icon_192_url: settings.pwa_icon_192_url,
+  pwa_icon_512_url: settings.pwa_icon_512_url,
 });
 
 export const BrandingCustomization = () => {
@@ -108,6 +114,18 @@ export const BrandingCustomization = () => {
     return url;
   };
 
+  const handlePwaIcon192Upload = async (file: File) => {
+    const url = await uploadAsset(file, 'pwa-192');
+    setFormData(prev => ({ ...prev, pwa_icon_192_url: url }));
+    return url;
+  };
+
+  const handlePwaIcon512Upload = async (file: File) => {
+    const url = await uploadAsset(file, 'pwa-512');
+    setFormData(prev => ({ ...prev, pwa_icon_512_url: url }));
+    return url;
+  };
+
   const handleSave = async () => {
     if (isLoading) return;
     try {
@@ -145,6 +163,12 @@ export const BrandingCustomization = () => {
       certificates_enabled: false,
       login_background_url: null,
       login_overlay_opacity: 50,
+      pwa_name: null,
+      pwa_short_name: null,
+      pwa_description: null,
+      pwa_theme_color: null,
+      pwa_icon_192_url: null,
+      pwa_icon_512_url: null,
     });
     toast.info("Configurações resetadas localmente. Clique em salvar para aplicar.");
   };
@@ -459,6 +483,110 @@ export const BrandingCustomization = () => {
              </CardContent>
           </Card>
         </div>
+      </motion.div>
+
+      {/* Aplicativo (PWA) */}
+      <motion.div variants={itemVariants}>
+        <Card className="glass-card border-white/10 rounded-[16px]">
+          <CardHeader className="p-8 border-b border-white/5">
+            <div className="flex items-center gap-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/10 border border-sky-500/20">
+                <Smartphone className="w-6 h-6 text-sky-500 shadow-glow-sm" />
+              </div>
+              <div>
+                <CardTitle className="text-[20px] font-bold text-white tracking-tight">Aplicativo (PWA)</CardTitle>
+                <CardDescription className="text-[14px] text-muted-foreground/80 font-medium">
+                  Nome, ícone e cor mostrados na instalação do app na tela inicial.
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="p-8 space-y-8">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              <div className="space-y-6">
+                <div>
+                  <Label className="text-[13px] font-bold text-muted-foreground/70 uppercase tracking-widest block mb-2.5">Nome do App</Label>
+                  <Input
+                    value={formData.pwa_name ?? ""}
+                    onChange={(e) => setFormData({ ...formData, pwa_name: e.target.value })}
+                    placeholder="Ex: TechSys"
+                    maxLength={50}
+                    className="glass-card border-white/10 h-[44px] rounded-[12px] focus:border-primary/50 text-[14px]"
+                  />
+                  <p className="text-[12px] text-muted-foreground/80 mt-2">Vazio: usa o Título do Navegador.</p>
+                </div>
+
+                <div>
+                  <Label className="text-[13px] font-bold text-muted-foreground/70 uppercase tracking-widest block mb-2.5">Nome Curto</Label>
+                  <Input
+                    value={formData.pwa_short_name ?? ""}
+                    onChange={(e) => setFormData({ ...formData, pwa_short_name: e.target.value })}
+                    placeholder="Ex: TechSys"
+                    maxLength={12}
+                    className="glass-card border-white/10 h-[44px] rounded-[12px] focus:border-primary/50 text-[14px]"
+                  />
+                  <p className="text-[12px] text-muted-foreground/80 mt-2">Até 12 caracteres. Vazio: usa o Nome da Plataforma.</p>
+                </div>
+
+                <div>
+                  <Label className="text-[13px] font-bold text-muted-foreground/70 uppercase tracking-widest block mb-2.5">Descrição</Label>
+                  <Textarea
+                    value={formData.pwa_description ?? ""}
+                    onChange={(e) => setFormData({ ...formData, pwa_description: e.target.value })}
+                    rows={3}
+                    placeholder="Cursos online, aulas e certificados."
+                    className="glass-card border-white/10 rounded-[12px] focus:border-primary/50 text-[14px] resize-none p-4 leading-relaxed"
+                  />
+                </div>
+
+                <div>
+                  <Label className="text-[13px] font-bold text-muted-foreground/70 uppercase tracking-widest block mb-2.5">Cor do App</Label>
+                  <div className="flex gap-3">
+                    <div className="relative group overflow-hidden rounded-[12px] flex-shrink-0">
+                      <Input
+                        type="color"
+                        value={formData.pwa_theme_color ?? "#8b5cf6"}
+                        onChange={(e) => setFormData({ ...formData, pwa_theme_color: e.target.value })}
+                        className="w-14 h-11 p-0 border-0 cursor-pointer bg-transparent"
+                      />
+                      <div className="absolute inset-0 pointer-events-none border border-white/10 rounded-[12px]" />
+                    </div>
+                    <Input
+                      value={formData.pwa_theme_color ?? ""}
+                      onChange={(e) => setFormData({ ...formData, pwa_theme_color: e.target.value })}
+                      placeholder="#8b5cf6"
+                      className="glass-card border-white/10 h-[44px] rounded-[12px] font-mono text-[14px]"
+                    />
+                  </div>
+                  <p className="text-[12px] text-muted-foreground/80 mt-2">Vazio: usa a cor do tema ativo.</p>
+                </div>
+              </div>
+
+              <div className="space-y-6">
+                <ImageUploadField
+                  label="Ícone 192x192"
+                  description="Android/desktop. Quadrado, sem cantos arredondados no arquivo."
+                  currentImageUrl={formData.pwa_icon_192_url}
+                  onImageUpload={handlePwaIcon192Upload}
+                  onImageRemove={() => setFormData({ ...formData, pwa_icon_192_url: null })}
+                  aspectRatio="1/1"
+                  maxSizeMB={1}
+                  maxPreviewWidth="100px"
+                />
+                <ImageUploadField
+                  label="Ícone 512x512"
+                  description="Splash e ícone grande. Área central segura para o recorte maskable."
+                  currentImageUrl={formData.pwa_icon_512_url}
+                  onImageUpload={handlePwaIcon512Upload}
+                  onImageRemove={() => setFormData({ ...formData, pwa_icon_512_url: null })}
+                  aspectRatio="1/1"
+                  maxSizeMB={2}
+                  maxPreviewWidth="140px"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </motion.div>
 
       {/* Gradientes & Estética */}

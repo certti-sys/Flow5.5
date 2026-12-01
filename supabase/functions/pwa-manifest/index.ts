@@ -69,20 +69,25 @@ Deno.serve(async (req) => {
 
   const { data: plataforma } = await supabase
     .from("platform_settings_public")
-    .select("page_title, logo_text, favicon_url, logo_image_url")
+    .select(
+      "page_title, logo_text, favicon_url, logo_image_url, pwa_name, pwa_short_name, pwa_description, pwa_theme_color, pwa_icon_192_url, pwa_icon_512_url",
+    )
     .eq("is_active", true)
     .maybeSingle();
 
   const preset = THEME_PRESETS.find((p) => p.id === theme?.preset);
   const corPrimaria =
+    hslToHex(plataforma?.pwa_theme_color) ??
     hslToHex(preset?.dark["--primary"]) ??
     hslToHex((theme?.color_palette as Record<string, string> | null)?.["500"]) ??
     hslToHex(theme?.primary_color) ??
     FALLBACK;
 
   const corFundo = hslToHex(preset?.dark["--background"]) ?? escuroDe(corPrimaria);
-  const nome = plataforma?.page_title || plataforma?.logo_text || "Flow";
-  const curto = (plataforma?.logo_text || nome).slice(0, 12);
+  // Campos próprios do PWA vencem; sem eles, deriva do branding web.
+  const nome = plataforma?.pwa_name || plataforma?.page_title || plataforma?.logo_text || "Flow";
+  const curto = (plataforma?.pwa_short_name || plataforma?.logo_text || nome).slice(0, 12);
+  const descricao = plataforma?.pwa_description || "Cursos online, aulas e certificados.";
   const iconeCustom = plataforma?.favicon_url || plataforma?.logo_image_url;
 
   const icons = [
@@ -90,7 +95,15 @@ Deno.serve(async (req) => {
     { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
     { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
   ];
-  if (iconeCustom) {
+  if (plataforma?.pwa_icon_192_url) {
+    icons.unshift({ src: plataforma.pwa_icon_192_url, sizes: "192x192", type: "image/png", purpose: "any" });
+  }
+  if (plataforma?.pwa_icon_512_url) {
+    icons.unshift(
+      { src: plataforma.pwa_icon_512_url, sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: plataforma.pwa_icon_512_url, sizes: "512x512", type: "image/png", purpose: "maskable" },
+    );
+  } else if (iconeCustom) {
     icons.unshift({ src: iconeCustom, sizes: "any", type: "image/png", purpose: "any" });
   }
 
@@ -98,7 +111,7 @@ Deno.serve(async (req) => {
     id: "/",
     name: nome,
     short_name: curto,
-    description: "Cursos online, aulas e certificados.",
+    description: descricao,
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",

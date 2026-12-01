@@ -9,8 +9,18 @@ const vercel = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
 const html = fs.readFileSync('index.html', 'utf8');
 const hook = fs.readFileSync('src/hooks/useTheme.tsx', 'utf8');
 const sw = fs.readFileSync('public/sw.js', 'utf8');
+const nginx = fs.readFileSync('nginx.conf', 'utf8');
+const migration = fs.readFileSync('supabase/migrations/20261130210000_pwa_settings.sql', 'utf8');
+const branding = fs.readFileSync('src/components/admin/BrandingCustomization.tsx', 'utf8');
+const redirects = fs.readFileSync('public/_redirects', 'utf8');
 
 assert.ok(edge.includes('platform_settings_public'), 'edge não lê identidade da plataforma');
+assert.ok(edge.includes('pwa_name') && edge.includes('pwa_icon_512_url'), 'edge ignora campos PWA do admin');
+// Multi-host: Vercel (rewrite), Dokploy/nginx (proxy), Netlify/CF (link direto + _redirects).
+assert.ok(migration.includes('pwa_name') && migration.includes('platform_settings_public'), 'migration sem campos PWA');
+assert.ok(branding.includes('pwa_icon_512_url') && branding.includes('Aplicativo (PWA)'), 'admin sem card PWA');
+assert.ok(nginx.includes('proxy_pass $pwa_manifest'), 'nginx sem proxy do manifesto');
+assert.ok(redirects.includes('/index.html'), 'Netlify/CF sem fallback de SPA');
 assert.ok(edge.includes('theme_settings'), 'edge não lê tema ativo');
 assert.ok(edge.includes('THEME_PRESETS'), 'edge não respeita preset global');
 assert.ok(edge.includes('application/manifest+json'), 'Content-Type errado');
