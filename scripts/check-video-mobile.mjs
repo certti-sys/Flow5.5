@@ -18,6 +18,11 @@ assert.ok(/if \(isMobile\(\)\) \{[\s\S]*?setImmersive\(true\)/.test(yt), 'toggle
 assert.ok(yt.includes('popstate') && yt.includes('Escape'), 'sem saída do imersivo (voltar/Esc)');
 assert.ok(!yt.includes('screen.orientation.lock'), 'orientation.lock não é suportado no mobile');
 assert.ok(universal.includes('orientationchange'), 'UniversalVideoPlayer sem listener de rotação');
-assert.ok(universal.includes('fixed inset-0 z-[9999]'), 'UniversalVideoPlayer sem imersivo CSS');
+assert.ok(universal.includes('fixed inset-0 z-[9999]') || universal.includes('position: "fixed"'), 'UniversalVideoPlayer sem imersivo CSS');
+// Imersivo precisa de altura explícita por inline style: filhos absolute
+// colapsam o container sem aspectRatio, cortando o vídeo (sobrava só áudio).
+assert.ok(yt.includes('height: "100dvh"'), 'imersivo do YouTube sem altura explícita');
+assert.ok(universal.includes('height: "100dvh"'), 'imersivo universal sem altura explícita');
+assert.ok(yt.includes('position: "fixed"'), 'imersivo do YouTube sem position fixed por inline style');
 
 console.log('ok — player mobile: áudio por gesto, imersivo sem toast e rotação em paisagem.');

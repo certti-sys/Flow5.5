@@ -549,10 +549,16 @@ export default function YouTubePlayer({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full bg-black overflow-hidden group ${
-        immersive ? "fixed inset-0 z-[9999] rounded-none" : "rounded-lg"
+      className={`w-full bg-black overflow-hidden group ${
+        immersive ? "z-[9999] rounded-none" : "relative rounded-lg"
       }`}
-      style={immersive ? undefined : { aspectRatio: "16/9", userSelect: "none" }}
+      // Inline style vence as classes do Tailwind: `relative` e `fixed` são
+      // utilitários de `position` e a ordem da folha não é garantida. Sem
+      // `position: fixed` + altura explícita, o container colapsa (filhos são
+      // absolute) e o `overflow-hidden` corta o vídeo — sobra só o áudio.
+      style={immersive
+        ? { position: "fixed", inset: 0, width: "100vw", height: "100dvh", userSelect: "none" }
+        : { aspectRatio: "16/9", userSelect: "none" }}
       onMouseMove={() => setShowControls(true)}
       onMouseLeave={() => isPlaying && setShowControls(false)}
       onContextMenu={(e) => e.preventDefault()}

@@ -371,10 +371,14 @@ export default function UniversalVideoPlayer({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full bg-black overflow-hidden group ${
-        isFullscreen ? "fixed inset-0 z-[9999] rounded-none" : "rounded-lg"
+      className={`w-full bg-black overflow-hidden group ${
+        isFullscreen ? "z-[9999] rounded-none" : "relative rounded-lg"
       }`}
-      style={isFullscreen ? undefined : { aspectRatio: "16/9", userSelect: "none" }}
+      // Inline style vence as classes: sem position:fixed + altura explícita,
+      // o container colapsa (filhos absolute) e o vídeo desaparece no imersivo.
+      style={isFullscreen
+        ? { position: "fixed", inset: 0, width: "100vw", height: "100dvh", userSelect: "none" }
+        : { aspectRatio: "16/9", userSelect: "none" }}
       onMouseMove={handleMouseMove}
       onMouseLeave={() => isPlaying && setShowControls(false)}
       onContextMenu={(e) => e.preventDefault()}
