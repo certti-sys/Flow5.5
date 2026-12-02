@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/cors.ts";
 import { logger } from "../_shared/logger.ts";
 import { enqueueEmail } from "../_shared/email-queue.ts";
+import { buildCartEmail, loadBranding } from "../_shared/cart-email.ts";
 import { sendIntegraxSms } from "../_shared/integrations.ts";
 import { z } from "https://esm.sh/zod@3.22.4";
 
@@ -206,14 +207,20 @@ async function deliver(
   let sms = false;
 
   if (channels.email) {
+    // Mesmo layout dos e-mails transacionais: logo/nome/cor vivos em
+    // Personalização e CTA apontando para o checkout deste lead.
+    const branding = await loadBranding(supabase);
+    const html = buildCartEmail(
+      { subject: content.subject, body: content.emailBody },
+      vars,
+      branding,
+    );
     email = await enqueueEmail(supabase, {
       to: lead.email,
       toName: lead.name ?? undefined,
       type: "custom",
       subject: content.subject,
-      // Texto do admin vai como digitado; só o padrão precisa perder o
-      // `*negrito*` do WhatsApp.
-      html: `<p>${content.emailBody.replace(/\n/g, "<br>")}</p>`,
+      html,
       variables: {
         user_name: vars.nome,
         produto: vars.produto,

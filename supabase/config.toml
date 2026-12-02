@@ -99,6 +99,10 @@ verify_jwt = true
 [functions.cart-recovery]
 verify_jwt = false
 
+# Prévia do e-mail do funil: exige JWT de admin (auth conferida na edge).
+[functions.preview-cart-email]
+verify_jwt = true
+
 # Campanhas: cron manda service role, painel manda JWT do admin — a credencial
 # é conferida dentro da função. O rastreio/descadastro é público por natureza
 # (o destinatário não tem JWT); quem autoriza ali é o token da linha.

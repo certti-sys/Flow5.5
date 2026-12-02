@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminHeader } from "@/components/admin/AdminHeader";
@@ -130,6 +130,9 @@ export default function AbandonedCarts() {
   const [draftTemplates, setDraftTemplates] = useState<CartTemplates>({});
   const [savingConfig, setSavingConfig] = useState(false);
   const [templateChannel, setTemplateChannel] = useState<keyof CartTemplates>("email");
+  const [previewStage, setPreviewStage] = useState(0);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const { data: settings } = useQuery({
     queryKey: ["cart-recovery-settings"],
@@ -269,6 +272,34 @@ export default function AbandonedCarts() {
       return { ...prev, [channel]: stages };
     });
   };
+
+  // Prévia fiel: a própria edge monta o HTML com o mesmo builder do envio.
+  // Só roda com o modal aberto, aba de e-mail, e com debounce para não
+  // disparar uma requisição por tecla digitada.
+  useEffect(() => {
+    if (!configOpen || templateChannel !== "email") return;
+    const index = Math.min(previewStage, draftMinutes.length - 1);
+    const stage = draftTemplates.email?.[index];
+    const defaults = STAGE_DEFAULTS[Math.min(index, STAGE_DEFAULTS.length - 1)];
+    const subject = stage?.subject?.trim() || defaults?.subject || "";
+    const body = stage?.body?.trim() || defaults?.email || "";
+    let cancelled = false;
+    setPreviewLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("preview-cart-email", {
+          body: { subject, body },
+        });
+        if (error) throw error;
+        if (!cancelled) setPreviewHtml(data?.html ?? null);
+      } catch {
+        if (!cancelled) setPreviewHtml(null);
+      } finally {
+        if (!cancelled) setPreviewLoading(false);
+      }
+    }, 350);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [configOpen, templateChannel, previewStage, draftMinutes.length, draftTemplates]);
 
   const runSweep = async () => {
     setSweeping(true);
@@ -634,6 +665,49 @@ export default function AbandonedCarts() {
                 <code className="text-white/70">{"{link}"}</code>
                 {templateChannel === "sms" && " · limite de 160 caracteres por SMS · depende da integração IntegraX ativa"}
               </p>
+            )}
+
+            {templateChannel === "email" && (
+              <div className="rounded-xl border border-white/10 bg-white/[0.02] overflow-hidden">
+                <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/5">
+                  <p className="text-[12px] font-bold uppercase tracking-widest text-white/70 inline-flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-primary" /> Visualização do Cliente
+                  </p>
+                  <select
+                    aria-label="Contato para visualizar"
+                    value={Math.min(previewStage, Math.max(0, draftMinutes.length - 1))}
+                    onChange={(e) => setPreviewStage(Number(e.target.value))}
+                    className="bg-black/40 border border-white/10 text-white text-[12px] rounded-md h-8 px-2"
+                  >
+                    {draftMinutes.map((_, i) => (
+                      <option key={i} value={i}>{i + 1}º contato</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="bg-zinc-100 h-[320px]">
+                  {previewLoading && (
+                    <div className="h-full flex items-center justify-center text-zinc-500 text-[13px]">
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Gerando prévia...
+                    </div>
+                  )}
+                  {!previewLoading && previewHtml && (
+                    <iframe
+                      title="Prévia do e-mail de recuperação"
+                      srcDoc={previewHtml}
+                      sandbox=""
+                      className="w-full h-full border-0"
+                    />
+                  )}
+                  {!previewLoading && !previewHtml && (
+                    <div className="h-full flex items-center justify-center text-zinc-500 text-[13px]">
+                      Prévia indisponível.
+                    </div>
+                  )}
+                </div>
+                <p className="px-4 py-2 text-[11px] text-muted-foreground">
+                  Cores, logo e nome vêm de Personalização. Dados de exemplo: João Silva · Curso de Exemplo · R$ 197,00.
+                </p>
+              </div>
             )}
 
             <div className="space-y-4">

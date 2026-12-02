@@ -17,9 +17,22 @@ const names = [
 
 // esbuild já vem com o Vite; evita reimplementar o parser só para tirar os
 // tipos das anotações.
-const src = transformSync(readFileSync("supabase/functions/cart-recovery/index.ts", "utf8"), {
-  loader: "ts",
-}).code;
+const edgeSource = readFileSync("supabase/functions/cart-recovery/index.ts", "utf8");
+const src = transformSync(edgeSource, { loader: "ts" }).code;
+
+// O e-mail do funil usa o mesmo layout dos transacionais: logo/nome/cor
+// vivos em Personalização, CTA para o checkout, sem HTML do admin.
+assert.ok(edgeSource.includes("buildCartEmail("), "e-mail do funil sem builder com layout");
+assert.ok(edgeSource.includes("loadBranding("), "e-mail do funil sem identidade da plataforma");
+const cartEmail = readFileSync("supabase/functions/_shared/cart-email.ts", "utf8");
+assert.ok(cartEmail.includes("THEME_PRESETS"), "cor do tema não respeita preset global");
+assert.ok(cartEmail.includes("renderBrandedEmail"), "layout compartilhado não aplicado");
+assert.ok(cartEmail.includes("escapeHtml("), "texto do lead não escapado");
+assert.ok(cartEmail.includes("safeUrl("), "link do CTA sem validação http(s)");
+assert.ok(!cartEmail.includes("{{login_url}}"), "CTA com placeholder literal do wrapper antigo");
+const preview = readFileSync("supabase/functions/preview-cart-email/index.ts", "utf8");
+assert.ok(preview.includes("buildCartEmail("), "preview não usa o mesmo builder do envio");
+assert.ok(preview.includes("user_roles"), "preview sem checagem de admin");
 
 const body = names
   .map((name) => {
