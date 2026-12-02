@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useEmailSettings, useEmailLogs } from "@/hooks/useEmailSettings";
+import { supabase } from "@/integrations/supabase/client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,6 +74,8 @@ export default function EmailSettings() {
   const [selectedTemplate, setSelectedTemplate] = useState("new_sale_admin");
   const [templates, setTemplates] = useState<Record<string, { subject: string; greeting: string; message: string }>>({});
   const [copiedVar, setCopiedVar] = useState<string | null>(null);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const copyVariable = (varName: string) => {
     navigator.clipboard.writeText(varName);
@@ -139,6 +142,29 @@ export default function EmailSettings() {
       .replace(/\{\{pagamento\}\}/g, "PIX").replace(/\{\{link\}\}/g, "https://plataforma.com/login")
       .replace(/\{\{level\}\}/g, "5").replace(/\{\{xp\}\}/g, "1250");
   };
+
+  // Prévia fiel: a edge usa o mesmo renderEmail do envio. Só dispara quando
+  // a aba Templates está aberta e o template já foi carregado do banco.
+  useEffect(() => {
+    const activeTab = document.querySelector('[role="tab"][data-state="active"]');
+    if (isLoading || !templates[selectedTemplate]) return;
+    let cancelled = false;
+    setPreviewLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("preview-email-template", {
+          body: { type: selectedTemplate },
+        });
+        if (error) throw error;
+        if (!cancelled) setPreviewHtml(data?.html ?? null);
+      } catch {
+        if (!cancelled) setPreviewHtml(null);
+      } finally {
+        if (!cancelled) setPreviewLoading(false);
+      }
+    }, 350);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [selectedTemplate, templates, isLoading]);
 
   const handleSave = () => {
     updateSettings({
@@ -478,7 +504,23 @@ export default function EmailSettings() {
                 <Label className="text-white/80 font-medium text-[13px] inline-flex mb-1">Visualização do Cliente</Label>
                 <div className="rounded-[16px] overflow-hidden border border-white/10 bg-white shadow-2xl flex flex-col h-[480px]">
                   <div className="h-8 bg-zinc-100 border-b border-zinc-200 flex items-center px-4 gap-1.5 shrink-0"><div className="w-2.5 h-2.5 rounded-full bg-red-400" /><div className="w-2.5 h-2.5 rounded-full bg-amber-400" /><div className="w-2.5 h-2.5 rounded-full bg-green-400" /></div>
-                  <div className="flex-1 overflow-y-auto bg-zinc-50 relative"><div className="max-w-[400px] mx-auto py-8 px-4"><div className="bg-white rounded-xl shadow-sm border border-zinc-200/60 overflow-hidden"><div className="bg-zinc-900 py-6 px-6 text-center text-white border-b border-zinc-800"><div className="w-10 h-10 mx-auto rounded-xl bg-white/10 border border-white/20 flex items-center justify-center mb-3">{fromName ? <span className="font-bold">{fromName.substring(0, 1)}</span> : <Mail className="w-4 h-4" />}</div><h2 className="text-lg font-bold tracking-tight">{getPreview(currentTemplate.subject).replace(/🛒|✅|📦|🎉|🎓|📚/g, '')}</h2></div><div className="p-8 space-y-6"><p className="font-semibold text-zinc-800 text-[15px]">{getPreview(currentTemplate.greeting)}</p><div className="text-zinc-600 text-[14px] leading-relaxed whitespace-pre-wrap">{getPreview(currentTemplate.message)}</div><div className="pt-6 mt-6 border-t border-zinc-100 flex justify-center"><div className="px-6 py-2.5 bg-zinc-900 text-white rounded-lg text-sm font-medium shadow-sm w-full text-center">Prosseguir na Plataforma</div></div></div></div><p className="text-center text-[12px] text-zinc-400 mt-6 px-8">Enviado por {fromName || 'Nossa Plataforma'}</p></div></div></div>
+                  <div className="flex-1 bg-zinc-50 relative">
+                    {previewLoading && (
+                      <div className="absolute inset-0 flex items-center justify-center text-zinc-500 text-[13px] z-10">
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Gerando prévia...
+                      </div>
+                    )}
+                    {previewHtml && (
+                      <iframe title="Prévia do e-mail transacional" srcDoc={previewHtml} sandbox="" className="w-full h-full border-0" />
+                    )}
+                    {!previewLoading && !previewHtml && (
+                      <div className="absolute inset-0 flex items-center justify-center text-zinc-500 text-[13px]">Prévia indisponível.</div>
+                    )}
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Layout idêntico ao envio: logo, nome e cores vêm de Personalização. Variáveis com dados de exemplo.
+                </p>
               </div>
             </div>
           </motion.div>

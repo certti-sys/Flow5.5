@@ -103,6 +103,10 @@ verify_jwt = false
 [functions.preview-cart-email]
 verify_jwt = true
 
+# Prévia dos templates transacionais: exige JWT de admin (auth na edge).
+[functions.preview-email-template]
+verify_jwt = true
+
 # Campanhas: cron manda service role, painel manda JWT do admin — a credencial
 # é conferida dentro da função. O rastreio/descadastro é público por natureza
 # (o destinatário não tem JWT); quem autoriza ali é o token da linha.

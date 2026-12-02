@@ -160,7 +160,7 @@ export async function dispatchPendingEmails(
                 const attempts = (row.attempts ?? 0) + 1;
                 const meta = row.metadata ?? {};
 
-                const rendered = renderEmail(settings, platform, {
+                const rendered = await renderEmail(supabase, settings, platform, {
                     type: row.email_type as EmailType,
                     subject: row.subject || undefined,
                     html: meta.html ?? undefined,

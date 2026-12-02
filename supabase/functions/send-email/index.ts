@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
 
     const { data: platform } = await supabase.from('platform_settings').select('*').eq('is_active', true).single();
 
-    const rendered = renderEmail(settings, platform, {
+    const rendered = await renderEmail(supabase, settings, platform, {
       type: type as EmailType,
       subject,
       html,
