@@ -25,6 +25,13 @@ const CONCORRENCIA = 5;
 
 const BodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("prepare"), campaignId: z.string().uuid() }),
+  z.object({
+    action: z.literal("schedule"),
+    campaignId: z.string().uuid(),
+    // ISO com offset; cron roda em UTC e compara no banco.
+    scheduledAt: z.string().datetime({ offset: true }),
+  }),
+  z.object({ action: z.literal("unschedule"), campaignId: z.string().uuid() }),
   z.object({ action: z.literal("drain") }),
   z.object({
     action: z.literal("test"),
@@ -59,17 +66,26 @@ async function isAdmin(supabase: any, auth: string): Promise<boolean> {
   return !!role;
 }
 
-/** Uma campanha por rodada: o lote inteiro pertence a ela. */
+/**
+ * Uma campanha por rodada: o lote inteiro pertence a ela.
+ *
+ * `scheduled_at` é respeitado aqui: a campanha só entra na fila quando a hora
+ * chegou. Campanhas criadas antes do agendamento têm `scheduled_at = now()` no
+ * prepare, então continuam saindo imediatamente.
+ */
 async function pickCampaign(supabase: any) {
   const now = new Date().toISOString();
   const { data } = await supabase
     .from("email_campaigns")
-    .select("id, subject, body_html, total_recipients, sent_count, failed_count, backoff_until")
+    .select("id, subject, body_html, total_recipients, sent_count, failed_count, backoff_until, scheduled_at")
     .eq("status", "sending")
     .order("created_at", { ascending: true })
-    .limit(5);
+    .limit(10);
 
-  const ready = (data ?? []).find((c: any) => !c.backoff_until || c.backoff_until <= now);
+  const ready = (data ?? []).find((c: any) =>
+    (!c.scheduled_at || c.scheduled_at <= now) &&
+    (!c.backoff_until || c.backoff_until <= now),
+  );
   return ready ?? null;
 }
 
@@ -204,6 +220,86 @@ Deno.serve(async (req) => {
     if (body.action === "drain") {
       const out = await drain(supabase);
       return json({ ok: true, ...out });
+    }
+
+    // --- Antecipar: só adianta a hora. Não reinsere nem zera contadores —
+    //     os destinatários e o progresso já existem desde o agendamento.
+    if (body.action === "unschedule") {
+      const { data: target } = await supabase
+        .from("email_campaigns")
+        .select("status")
+        .eq("id", body.campaignId)
+        .maybeSingle();
+      if (!target) return json({ error: "campanha não encontrada" }, 404);
+      if (target.status !== "sending") {
+        return json({ error: "campanha não está agendada" }, 409);
+      }
+      const { error } = await supabase
+        .from("email_campaigns")
+        .update({ scheduled_at: new Date().toISOString() })
+        .eq("id", body.campaignId);
+      if (error) return json({ error: error.message }, 400);
+      return json({ ok: true, unscheduled: true });
+    }
+
+    // --- Agendamento: prepara destinatários e deixa em `sending`, mas com
+    //     scheduled_at no futuro. O cron só entrega quando a hora chegar.
+    if (body.action === "schedule") {
+      const { data: target } = await supabase
+        .from("email_campaigns")
+        .select("id, status, filter_config")
+        .eq("id", body.campaignId)
+        .maybeSingle();
+      if (!target) return json({ error: "campanha não encontrada" }, 404);
+      if (target.status === "sent" || target.status === "cancelled") {
+        return json({ error: "campanha já encerrada" }, 409);
+      }
+      if (target.status === "sending") {
+        return json({ error: "campanha já está sendo enviada" }, 409);
+      }
+      const scheduledAt = new Date(body.scheduledAt).toISOString();
+      if (new Date(scheduledAt).getTime() <= Date.now()) {
+        return json({ error: "escolha uma data no futuro" }, 400);
+      }
+
+      // Materializa o segmento agora, para a audiência não mudar entre o
+      // agendamento e a hora do envio.
+      const { data: recipients, error } = await supabase.rpc("campaign_recipients", {
+        p_filter: target.filter_config ?? {},
+        p_limit: null,
+      });
+      if (error) return json({ error: error.message }, 400);
+      const list = (recipients ?? []) as Array<{ email: string; name: string | null; user_id: string | null }>;
+      if (list.length === 0) return json({ error: "o segmento não tem destinatários" }, 422);
+
+      for (let i = 0; i < list.length; i += 500) {
+        const chunk = list.slice(i, i + 500).map((r) => ({
+          campaign_id: target.id,
+          recipient_email: r.email,
+          recipient_name: r.name,
+          user_id: r.user_id,
+        }));
+        const { error: insertError } = await supabase
+          .from("email_campaign_sends")
+          .upsert(chunk, { onConflict: "campaign_id,recipient_email", ignoreDuplicates: true });
+        if (insertError) return json({ error: insertError.message }, 400);
+      }
+
+      const { error: updateError } = await supabase
+        .from("email_campaigns")
+        .update({
+          status: "sending",
+          scheduled_at: scheduledAt,
+          total_recipients: list.length,
+          sent_count: 0,
+          failed_count: 0,
+          backoff_until: null,
+          last_error: null,
+        })
+        .eq("id", target.id);
+      if (updateError) return json({ error: updateError.message }, 400);
+
+      return json({ ok: true, scheduledAt, recipients: list.length });
     }
 
     const { data: campaign } = await supabase

@@ -19,6 +19,7 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { motion } from "framer-motion";
 import {
   Mail, Plus, Send, Pause, Play, XCircle, Trash2, Users, Loader2, Eye, RefreshCw, AlertTriangle, Copy,
+  CalendarClock, Clock, CalendarX,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -82,6 +83,8 @@ export default function EmailCampaigns() {
   const arquivoHtml = useRef<HTMLInputElement>(null);
   const [editor, setEditor] = useState<typeof EMPTY | null>(null);
   const [preview, setPreview] = useState<Campaign | null>(null);
+  const [scheduleFor, setScheduleFor] = useState<Campaign | null>(null);
+  const [scheduleAt, setScheduleAt] = useState("");
   const [livePreview, setLivePreview] = useState<string>("");
   const [testEmail, setTestEmail] = useState("");
   const [modoEditor, setModoEditor] = useState<"visual" | "codigo">("codigo");
@@ -286,8 +289,45 @@ export default function EmailCampaigns() {
   };
 
   const send = async (c: Campaign) => {
+    if (!confirm(`Enviar a campanha "${c.name}" agora? A entrega começa no próximo minuto (30 e-mails/minuto).`)) return;
     const out = await invoke("send", { action: "prepare", campaignId: c.id });
     if (out) toast.success(`Enviando para ${out.recipients} destinatário(s). O cron entrega 30 por minuto.`);
+  };
+
+  const openSchedule = (c: Campaign) => {
+    const base = new Date(Date.now() + 60 * 60 * 1000);
+    base.setSeconds(0, 0);
+    // datetime-local espera horário local sem offset.
+    const local = new Date(base.getTime() - base.getTimezoneOffset() * 60_000)
+      .toISOString().slice(0, 16);
+    setScheduleAt(local);
+    setScheduleFor(c);
+  };
+
+  const schedule = async () => {
+    if (!scheduleFor || !scheduleAt) {
+      toast.error("Escolha a data e a hora do envio.");
+      return;
+    }
+    const iso = new Date(scheduleAt).toISOString();
+    if (new Date(iso).getTime() <= Date.now()) {
+      toast.error("A data deve ser no futuro.");
+      return;
+    }
+    const out = await invoke("schedule", {
+      action: "schedule",
+      campaignId: scheduleFor.id,
+      scheduledAt: iso,
+    });
+    if (out) {
+      toast.success(`Agendado para ${format(new Date(iso), "dd/MM/yyyy 'às' HH:mm")}. ${out.recipients} destinatário(s).`);
+      setScheduleFor(null);
+    }
+  };
+
+  const unschedule = async (c: Campaign) => {
+    const out = await invoke("unschedule", { action: "unschedule", campaignId: c.id });
+    if (out) toast.success("Agendamento cancelado. A campanha começa a ser entregue.");
   };
 
   const sendTest = async (c: Campaign) => {
@@ -401,6 +441,12 @@ export default function EmailCampaigns() {
                         <Badge variant="outline" className={cn("text-[11px] font-bold uppercase tracking-wider", meta.cls)}>
                           {meta.label}
                         </Badge>
+                        {c.status === "sending" && c.scheduled_at && new Date(c.scheduled_at).getTime() > Date.now() && (
+                          <p className="text-[11px] text-sky-400 mt-1 flex items-center justify-center gap-1">
+                            <CalendarClock className="w-3 h-3" />
+                            {format(new Date(c.scheduled_at), "dd/MM HH:mm")}
+                          </p>
+                        )}
                       </td>
                       <td className="px-6 py-4 text-center">
                         <p className="text-[13px] text-white/80 font-semibold">
@@ -440,31 +486,55 @@ export default function EmailCampaigns() {
                             <Eye className="w-4 h-4" />
                           </button>
                           {c.status === "draft" && (
-                            <button
-                              title="Enviar"
-                              onClick={() => send(c)}
-                              disabled={busy === "send"}
-                              className="w-9 h-9 rounded-xl flex items-center justify-center bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 disabled:opacity-40"
-                            >
-                              {busy === "send" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                            </button>
+                            <>
+                              <button
+                                title="Enviar agora"
+                                onClick={() => send(c)}
+                                disabled={busy === "send"}
+                                className="h-9 px-3 rounded-xl inline-flex items-center gap-1.5 text-[12px] font-bold bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 disabled:opacity-40"
+                              >
+                                {busy === "send" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                                Enviar
+                              </button>
+                              <button
+                                title="Agendar envio"
+                                onClick={() => openSchedule(c)}
+                                disabled={busy === "schedule"}
+                                className="h-9 px-3 rounded-xl inline-flex items-center gap-1.5 text-[12px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20 hover:bg-sky-500/20 disabled:opacity-40"
+                              >
+                                <CalendarClock className="w-4 h-4" />
+                                Agendar
+                              </button>
+                            </>
                           )}
                           {c.status === "sending" && (
-                            <button
-                              title="Pausar"
-                              onClick={() => setStatus(c, "paused", "pause")}
-                              className="w-9 h-9 rounded-xl flex items-center justify-center bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20"
-                            >
-                              <Pause className="w-4 h-4" />
-                            </button>
+                            <>
+                              {c.scheduled_at && new Date(c.scheduled_at).getTime() > Date.now() && (
+                                <button
+                                  title="Antecipar: enviar agora"
+                                  onClick={() => unschedule(c)}
+                                  disabled={busy === "unschedule"}
+                                  className="h-9 px-3 rounded-xl inline-flex items-center gap-1.5 text-[12px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20 hover:bg-sky-500/20 disabled:opacity-40"
+                                >
+                                  <Clock className="w-4 h-4" /> Enviar agora
+                                </button>
+                              )}
+                              <button
+                                title="Pausar"
+                                onClick={() => setStatus(c, "paused", "pause")}
+                                className="h-9 px-3 rounded-xl inline-flex items-center gap-1.5 text-[12px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20"
+                              >
+                                <Pause className="w-4 h-4" /> Pausar
+                              </button>
+                            </>
                           )}
                           {c.status === "paused" && (
                             <button
                               title="Retomar"
                               onClick={() => setStatus(c, "sending", "resume")}
-                              className="w-9 h-9 rounded-xl flex items-center justify-center bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20"
+                              className="h-9 px-3 rounded-xl inline-flex items-center gap-1.5 text-[12px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20"
                             >
-                              <Play className="w-4 h-4" />
+                              <Play className="w-4 h-4" /> Retomar
                             </button>
                           )}
                           <button
@@ -773,6 +843,51 @@ export default function EmailCampaigns() {
           <DialogFooter>
             <Button variant="ghost" onClick={() => setPreview(null)} className="text-white/60 hover:text-white">
               Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!scheduleFor} onOpenChange={(o) => !o && setScheduleFor(null)}>
+        <DialogContent className="glass-card border-white/10 rounded-[20px] bg-black/90 backdrop-blur-xl max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-white text-lg font-bold flex items-center gap-2">
+              <CalendarClock className="w-5 h-5 text-sky-400" />
+              Agendar envio
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground text-[13px]">
+              Os destinatários são definidos agora e a entrega começa na data escolhida.
+              O cron publica até 30 e-mails por minuto.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <p className="text-[13px] text-white/80">
+              Campanha: <span className="font-bold">{scheduleFor?.name}</span>
+            </p>
+            <div className="space-y-2">
+              <Label className="text-[13px] font-bold text-white/70 uppercase tracking-widest">Data e hora</Label>
+              <Input
+                type="datetime-local"
+                value={scheduleAt}
+                onChange={(e) => setScheduleAt(e.target.value)}
+                className="bg-black/40 border-white/10 text-white h-[44px] rounded-[10px]"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Horário do seu navegador, convertido para UTC automaticamente.
+              </p>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" onClick={() => setScheduleFor(null)} className="text-white/60 hover:text-white">
+              Cancelar
+            </Button>
+            <Button
+              onClick={schedule}
+              disabled={busy === "schedule"}
+              className="gradient-primary shadow-glow h-[44px] px-6 rounded-[12px] font-bold text-[13px]"
+            >
+              {busy === "schedule" ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarClock className="w-4 h-4 mr-2" />}
+              Confirmar agendamento
             </Button>
           </DialogFooter>
         </DialogContent>
