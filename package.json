@@ -18,6 +18,7 @@
     "check:achievements": "node scripts/check-achievements.mjs",
     "check:pwa": "node scripts/check-pwa-manifest.mjs",
     "check:campaign-schedule": "node scripts/check-campaign-schedule.mjs",
+    "check:video-mobile": "node scripts/check-video-mobile.mjs",
     "check:drip-email": "node scripts/check-drip-email.mjs",
     "check:campaign-click": "node scripts/check-campaign-click.mjs",
     "check:webhook-outbound": "node scripts/check-webhook-outbound.mjs",

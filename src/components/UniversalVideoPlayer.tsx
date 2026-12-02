@@ -150,10 +150,32 @@ export default function UniversalVideoPlayer({
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
     };
-
     document.addEventListener("fullscreenchange", handleFullscreenChange);
-    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
-  }, []);
+
+    // Mesmo comportamento do YouTubePlayer: girar para paisagem no mobile
+    // entra em imersivo CSS, sem Fullscreen API (evita o toast do Android).
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    const orientationHandler = () => {
+      if (!isMobile || !isReady) return;
+      const landscape =
+        window.matchMedia("(orientation: landscape)").matches &&
+        window.innerWidth > window.innerHeight * 1.1;
+      setIsFullscreen(landscape);
+    };
+    window.addEventListener("orientationchange", orientationHandler);
+    window.addEventListener("resize", orientationHandler);
+    const keyHandler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsFullscreen(false);
+    };
+    window.addEventListener("keydown", keyHandler);
+
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      window.removeEventListener("orientationchange", orientationHandler);
+      window.removeEventListener("resize", orientationHandler);
+      window.removeEventListener("keydown", keyHandler);
+    };
+  }, [isReady]);
 
   // Define handleMouseMove before early returns that use it
   const handleMouseMove = () => setShowControls(true);
@@ -323,6 +345,12 @@ export default function UniversalVideoPlayer({
   const toggleFullscreen = async () => {
     if (!containerRef.current) return;
 
+    // Mobile: usa o mesmo imersivo do YouTubePlayer (sem Fullscreen API).
+    if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+      setIsFullscreen(!isFullscreen);
+      return;
+    }
+
     if (!document.fullscreenElement) {
       await containerRef.current.requestFullscreen();
     } else {
@@ -343,8 +371,10 @@ export default function UniversalVideoPlayer({
   return (
     <div
       ref={containerRef}
-      className="relative w-full bg-black rounded-lg overflow-hidden group"
-      style={{ aspectRatio: "16/9", userSelect: "none" }}
+      className={`relative w-full bg-black overflow-hidden group ${
+        isFullscreen ? "fixed inset-0 z-[9999] rounded-none" : "rounded-lg"
+      }`}
+      style={isFullscreen ? undefined : { aspectRatio: "16/9", userSelect: "none" }}
       onMouseMove={handleMouseMove}
       onMouseLeave={() => isPlaying && setShowControls(false)}
       onContextMenu={(e) => e.preventDefault()}

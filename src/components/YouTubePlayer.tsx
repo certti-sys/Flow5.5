@@ -23,6 +23,9 @@ interface YouTubePlayerProps {
   onProgressUpdate?: (progress: number) => void;
 }
 
+/** Mesmo critério do iframe:iPhone/iPad/Android. */
+const isMobile = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
 export default function YouTubePlayer({
   videoId,
   courseId,
@@ -51,6 +54,10 @@ export default function YouTubePlayer({
   const autoplayPendingRef = useRef(false);
   const retryPlayRef = useRef(false);
   const hasStartedRef = useRef(false);
+  // Distingue o imersivo pedido pelo aluno do imersivo automático ao girar,
+  // para voltar ao retrato não fechar o que ele abriu manualmente.
+  const immersiveManualRef = useRef(false);
+  const immersiveByRotationRef = useRef(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [played, setPlayed] = useState(0);
@@ -95,10 +102,8 @@ export default function YouTubePlayer({
   const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
   const getIframeSrc = () => {
-    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    
     const params = new URLSearchParams({
-      autoplay: isMobile ? "0" : "1",
+      autoplay: isMobile() ? "0" : "1",
       mute: "1",
       controls: "0",
       showinfo: "0",
@@ -198,8 +203,12 @@ export default function YouTubePlayer({
       } catch {}
       
       setTimeout(() => {
-        const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-        if (!isMobile) {
+        // O embed começa mudo para poder carregar. O YouTube só aceita
+        // unMute depois de um gesto do usuário: no desktop o autoplay já é
+        // gesto suficiente; no mobile o unMute acontece em handleFirstPlay
+        // (o toque no poster). Não desmutar aqui no mobile evita que o
+        // player seja bloqueado e o vídeo fique sem som para sempre.
+        if (!isMobile()) {
           sendCommand("unMute");
           sendCommand("setVolume", volume);
           setIsMuted(false);
@@ -260,6 +269,14 @@ export default function YouTubePlayer({
           setTimeout(() => {
             sendCommand("getDuration");
             sendCommand("getCurrentTime");
+            // No mobile o player começa mudo por política do YouTube. O
+            // primeiro toque (handleFirstPlay) é o gesture que autoriza
+            // áudio: desmuta aqui, quando o iframe já está pronto.
+            if (isMobile() && hasStartedRef.current) {
+              sendCommand("unMute");
+              sendCommand("setVolume", volume);
+              setIsMuted(false);
+            }
             if (hasStartedRef.current && autoplayPendingRef.current) {
               sendCommand("playVideo");
             }
@@ -338,7 +355,44 @@ export default function YouTubePlayer({
   useEffect(() => {
     const handler = () => setIsFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", handler);
-    return () => document.removeEventListener("fullscreenchange", handler);
+
+    // Girar para paisagem entra em tela cheia SEM Fullscreen API: no Android
+    // isso evita o toast "deslize para baixo..." e no iOS funciona onde
+    // requestFullscreen em <div> é barrado. Usa dimensão da viewport (mais
+    // confiável que screen.orientation em WebView), com limiar para não
+    // confundir a barra de endereço encolhida com paisagem.
+    const orientationHandler = () => {
+      if (!isMobile() || !hasStartedRef.current) return;
+      const landscape =
+        window.matchMedia("(orientation: landscape)").matches &&
+        window.innerWidth > window.innerHeight * 1.1;
+      if (landscape && !immersiveManualRef.current) {
+        immersiveByRotationRef.current = true;
+        setImmersive(true);
+      } else if (!landscape && immersiveByRotationRef.current) {
+        immersiveByRotationRef.current = false;
+        setImmersive(false);
+      }
+    };
+    window.addEventListener("orientationchange", orientationHandler);
+    window.addEventListener("resize", orientationHandler);
+    // Voltar do Android / Escape no desktop saem do imersivo em vez de
+    // sair da aula (não há fullscreen do sistema para o botão voltar fechar).
+    const popHandler = () => setImmersive(false);
+    const keyHandler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setImmersive(false);
+    };
+    window.addEventListener("popstate", popHandler);
+    window.addEventListener("keydown", keyHandler);
+    orientationHandler();
+
+    return () => {
+      document.removeEventListener("fullscreenchange", handler);
+      window.removeEventListener("orientationchange", orientationHandler);
+      window.removeEventListener("resize", orientationHandler);
+      window.removeEventListener("popstate", popHandler);
+      window.removeEventListener("keydown", keyHandler);
+    };
   }, []);
 
   const togglePlay = () => {
@@ -346,6 +400,13 @@ export default function YouTubePlayer({
       sendCommand("pauseVideo");
       setIsPlaying(false);
     } else {
+      // Todo play do aluno é um gesture: garante áudio no mobile, onde o
+      // embed começa mudo e o autoplay não pode desmutar sozinho.
+      if (isMobile() && isMuted) {
+        sendCommand("unMute");
+        sendCommand("setVolume", volume);
+        setIsMuted(false);
+      }
       sendCommand("playVideo");
       setIsPlaying(true);
     }
@@ -386,11 +447,26 @@ export default function YouTubePlayer({
   };
 
   const toggleFullscreen = async () => {
-    // iOS Safari não permite `requestFullscreen` em <div>: cai para modo
-    // imersivo (container fixo cobrindo a viewport).
     const el = containerRef.current;
     if (!el) return;
+
+    // Mobile (Android e iOS): Fullscreen API no <div> dispara no Android o
+    // toast "deslize de cima para baixo..." e é barrada no iOS. O imersivo
+    // CSS cobre a viewport sem chamar a API — é o mesmo visual, sem o erro.
+    if (isMobile()) {
+      if (immersive || immersiveByRotationRef.current) {
+        immersiveManualRef.current = false;
+        immersiveByRotationRef.current = false;
+        setImmersive(false);
+      } else {
+        immersiveManualRef.current = true;
+        setImmersive(true);
+      }
+      return;
+    }
+
     if (immersive) {
+      immersiveManualRef.current = false;
       setImmersive(false);
       return;
     }
@@ -401,8 +477,10 @@ export default function YouTubePlayer({
       }
       await document.exitFullscreen();
       return;
-    } catch {}
-    setImmersive(true);
+    } catch {
+      immersiveManualRef.current = true;
+      setImmersive(true);
+    }
   };
 
   const handleMarkCompleted = async () => {
@@ -425,8 +503,7 @@ export default function YouTubePlayer({
     hasStartedRef.current = true;
     autoplayPendingRef.current = true;
     retryPlayRef.current = false;
-    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    if (!isMobile) {
+    if (!isMobile()) {
       setTimeout(() => sendCommand("playVideo"), 300);
     }
   };
@@ -536,7 +613,18 @@ export default function YouTubePlayer({
           <div
             className="absolute inset-0 z-10"
             style={{ pointerEvents: "auto", background: "transparent" }}
-            onClick={togglePlay}
+            onClick={() => {
+              // No mobile o embed inicia mudo. O primeiro toque no vídeo é
+              // um gesture válido do usuário: liga o som sem pausar. Os
+              // próximos toques alternam play/pause normalmente.
+              if (isMobile() && isMuted) {
+                sendCommand("unMute");
+                sendCommand("setVolume", volume);
+                setIsMuted(false);
+                return;
+              }
+              togglePlay();
+            }}
             onDoubleClick={toggleFullscreen}
           />
           {maskVisible && (
