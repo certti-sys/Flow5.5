@@ -89,11 +89,14 @@ export const PlatformSettingsProvider = ({ children }: { children: ReactNode }) 
       link.href = settings.favicon_url;
       document.head.appendChild(link);
 
-      // Apple Touch Icon
-      const appleLink = document.createElement('link');
-      appleLink.rel = 'apple-touch-icon';
+      // Apple Touch Icon: atualiza o link do index.html em vez de appended
+      // outro — o navegador usa o primeiro, que era o "F" estático.
+      const appleLink =
+        document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]') ??
+        document.createElement("link");
+      appleLink.rel = "apple-touch-icon";
       appleLink.href = settings.favicon_url;
-      document.head.appendChild(appleLink);
+      if (!appleLink.parentElement) document.head.appendChild(appleLink);
     }
   }, [settings.favicon_url]);
 

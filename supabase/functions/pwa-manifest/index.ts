@@ -88,24 +88,24 @@ Deno.serve(async (req) => {
   const nome = plataforma?.pwa_name || plataforma?.page_title || plataforma?.logo_text || "Flow";
   const curto = (plataforma?.pwa_short_name || plataforma?.logo_text || nome).slice(0, 12);
   const descricao = plataforma?.pwa_description || "Cursos online, aulas e certificados.";
-  const iconeCustom = plataforma?.favicon_url || plataforma?.logo_image_url;
+  // Chrome escolhe o maior ícone com tamanho DECLARADO para o prompt de
+  // instalação. Um favicon com `sizes: "any"` perde para os arquivos estáticos
+  // 192/512 — era por isso que o prompt mostrava o "F" antigo mesmo com o
+  // logo novo configurado. Declarar 192/512 no ícone custom resolve.
+  const icone192 = plataforma?.pwa_icon_192_url || plataforma?.favicon_url || plataforma?.logo_image_url;
+  const icone512 = plataforma?.pwa_icon_512_url || icone192;
 
-  const icons = [
-    { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-    { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-    { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-  ];
-  if (plataforma?.pwa_icon_192_url) {
-    icons.unshift({ src: plataforma.pwa_icon_192_url, sizes: "192x192", type: "image/png", purpose: "any" });
-  }
-  if (plataforma?.pwa_icon_512_url) {
-    icons.unshift(
-      { src: plataforma.pwa_icon_512_url, sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: plataforma.pwa_icon_512_url, sizes: "512x512", type: "image/png", purpose: "maskable" },
-    );
-  } else if (iconeCustom) {
-    icons.unshift({ src: iconeCustom, sizes: "any", type: "image/png", purpose: "any" });
-  }
+  const icons = icone192
+    ? [
+        { src: icone192, sizes: "192x192", type: "image/png", purpose: "any" },
+        { src: icone512, sizes: "512x512", type: "image/png", purpose: "any" },
+        { src: icone512, sizes: "512x512", type: "image/png", purpose: "maskable" },
+      ]
+    : [
+        { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+        { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+        { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      ];
 
   const manifest = {
     id: "/",

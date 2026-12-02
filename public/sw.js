@@ -21,18 +21,29 @@ self.addEventListener("push", (event) => {
   }
 
   const title = payload.title || "Flow";
-  event.waitUntil(
-    self.registration.showNotification(title, {
+  // Busca o manifesto para usar o ícone configurado no admin; mantém o
+  // estático como fallback se a rede falhar.
+  const wait = (async () => {
+    let icon = "/icons/icon-192.png";
+    try {
+      const res = await fetch("/manifest.webmanifest", { cache: "no-store" });
+      if (res.ok) {
+        const manifest = await res.json();
+        icon = manifest.icons?.find((i) => i.sizes === "192x192")?.src || icon;
+      }
+    } catch { /* fallback */ }
+    await self.registration.showNotification(title, {
       body: payload.body || "",
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon,
+      badge: icon,
       // `tag` igual para o mesmo aviso: um aviso novo substitui o anterior do
       // mesmo id em vez de empilhar.
       tag: payload.tag || undefined,
       data: { url: payload.url || "/" },
       vibrate: [80, 40, 80],
-    }),
-  );
+    });
+  })();
+  event.waitUntil(wait);
 });
 
 self.addEventListener("notificationclick", (event) => {
