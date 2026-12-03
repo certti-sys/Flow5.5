@@ -25,7 +25,9 @@ const src = transformSync(edgeSource, { loader: "ts" }).code;
 assert.ok(edgeSource.includes("buildCartEmail("), "e-mail do funil sem builder com layout");
 assert.ok(edgeSource.includes("loadBranding("), "e-mail do funil sem identidade da plataforma");
 const cartEmail = readFileSync("supabase/functions/_shared/cart-email.ts", "utf8");
-assert.ok(cartEmail.includes("THEME_PRESETS"), "cor do tema não respeita preset global");
+// Preset global é lido em email-branding.ts (fonte compartilhada por carrinho
+// e e-mails transacionais), não mais em cart-email.ts.
+assert.ok(readFileSync("supabase/functions/_shared/email-branding.ts", "utf8").includes("THEME_PRESETS"), "cor do tema não respeita preset global");
 assert.ok(cartEmail.includes("renderBrandedEmail"), "layout compartilhado não aplicado");
 assert.ok(cartEmail.includes("escapeHtml("), "texto do lead não escapado");
 assert.ok(cartEmail.includes("safeUrl("), "link do CTA sem validação http(s)");

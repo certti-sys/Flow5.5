@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Título/meta padrão da plataforma. No checkout público o bootstrap abaixo
+         substitui por nome/logo da configuração do produto ANTES do React montar,
+         evitando o flash "EduStream"/"Flow" e o tema escuro por ~2s. -->
     <title>EduStream - Plataforma de Ensino a Distância</title>
     <meta name="description" content="Aprenda com os melhores cursos online. Plataforma moderna de ensino a distância com experiência premium." />
     <meta name="author" content="EduStream" />
@@ -44,6 +47,29 @@
       (function() {
         var root = document.documentElement;
 
+        // Checkout público:rotas /c/<slug>, /checkout/* (inclusive obrigado e upsell).
+        // Aplica o escopo ANTES de qualquer tema da plataforma e busca a config
+        // do produto para definir tema/metadados antes do React (evita flash).
+        var checkoutPath = /^\/(c\/|checkout(\/|$))/.test(location.pathname);
+        if (checkoutPath) {
+          document.body.classList.add('checkout-scope');
+          // Valores sincrônicos: evita qualquer frame com tema/nome antigos
+          // enquanto a fetch do produto carrega. Usa o último tema conhecido
+          // deste produto (gravado pelo Checkout) ou claro como padrão.
+          var _cachedTheme = null;
+          try {
+            var _pathKey = location.pathname.replace(/[^a-zA-Z0-9_-]/g, '_');
+            _cachedTheme = localStorage.getItem('checkout_theme_' + _pathKey);
+            var _cachedTitle = localStorage.getItem('checkout_title_' + _pathKey);
+            if (_cachedTitle) document.title = _cachedTitle;
+          } catch (e) {}
+          if (_cachedTheme === 'dark') document.body.removeAttribute('data-checkout-theme');
+          else document.body.setAttribute('data-checkout-theme', 'light');
+          document.title = '...';
+          var _at = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+          if (_at) _at.content = '';
+        }
+
         function applyPalette(p) {
           if (!p || !p['500']) return;
           var h = p['500'].split(' ')[0];
@@ -81,7 +107,7 @@
 
         // ---------- 1) último tema conhecido (instantâneo) ----------
         try {
-          var themeCache = localStorage.getItem('activeTheme');
+          var themeCache = checkoutPath ? null : localStorage.getItem('activeTheme');
           if (themeCache) {
             var theme = JSON.parse(themeCache);
             if (theme && theme.vars) {
@@ -114,6 +140,67 @@
           // Silently fail - React will handle it
         }
 
+        // ---------- 1b) identidade do checkout (antes do React) ----------
+        // Só nas rotas de checkout: busca o produto e aplica tema claro/escuro,
+        // nome, favicon e logo. O React depois reaplica o mesmo (idempotente).
+        if (checkoutPath) {
+          var match = location.pathname.match(/^\/c\/([^/?#]+)/);
+          var slug = match ? decodeURIComponent(match[1]) : null;
+          var mId = location.pathname.match(/^\/checkout\/([^/?#]+)/);
+          var productId = mId && mId[1] !== 'obrigado' && mId[1] !== 'upsell' && mId[1] !== 'downsell'
+            ? mId[1] : null;
+          var cUrl = "%VITE_SUPABASE_URL%";
+          var cKey = "%VITE_SUPABASE_ANON_KEY%";
+          if (cUrl.indexOf('%VITE_') !== 0 && cKey.indexOf('%VITE_') !== 0) {
+            var qs = cUrl.replace(/\/+$/, '') +
+              '/rest/v1/products?select=name,checkout_slug,checkout_config&' +
+              (productId ? 'id=eq.' + encodeURIComponent(productId) : 'checkout_slug=eq.' + encodeURIComponent(slug)) +
+              '&limit=1';
+            fetch(qs, { headers: { apikey: cKey, Authorization: 'Bearer ' + cKey } })
+              .then(function (r) { return r.ok ? r.json() : null; })
+              .then(function (rows) {
+                var p = rows && rows[0];
+                if (!p) return;
+                var cfg = p.checkout_config || {};
+                var ap = cfg.appearance || {};
+                var seo = cfg.seo || {};
+                var foot = cfg.footer || {};
+                var theme = ap.theme === 'light' || ap.theme === 'dark' ? ap.theme : 'light';
+                if (theme === 'light') document.body.setAttribute('data-checkout-theme', 'light');
+                else document.body.removeAttribute('data-checkout-theme');
+                if (ap.background_color) root.style.setProperty('--checkout-bg', ap.background_color);
+
+                var title = seo.title || p.name;
+                document.title = title;
+                var metaDesc = document.querySelector('meta[name="description"]');
+                if (seo.description && metaDesc) metaDesc.content = seo.description;
+                var ogTitle = document.querySelector('meta[property="og:title"]');
+                if (ogTitle) ogTitle.content = seo.title || p.name;
+                var ogImage = document.querySelector('meta[property="og:image"]');
+                if (ogImage && seo.og_image) ogImage.content = seo.og_image;
+
+                var favicon = seo.favicon || foot.logo_url || cfg.logo_url;
+                if (favicon) {
+                  var link = document.querySelector('link[rel="icon"]');
+                  if (!link) {
+                    link = document.createElement('link');
+                    link.rel = 'icon';
+                    document.head.appendChild(link);
+                  }
+                  link.href = favicon;
+                }
+                var apple = document.querySelector('link[rel="apple-touch-icon"]');
+                if (apple) {
+                  var logo = foot.logo_url || cfg.logo_url;
+                  if (logo) apple.href = logo;
+                }
+                // apple-title é gerenciado pelo PlatformSettingsProvider com o
+                // nome da plataforma — não sobrescrever com o nome do produto.
+              })
+              .catch(function () {});
+          }
+        }
+
         // ---------- 2) tema real da plataforma, antes do React ----------
         // Primeira visita no navegador não tem cache e veria a cor padrão até
         // o bundle carregar. Esta consulta começa junto com o HTML e o React
@@ -131,7 +218,7 @@
             .then(function (rows) {
               // Preset global vence a paleta manual; nesse caso não pinta a
               // paleta para não mostrar uma cor que o React vai trocar.
-              if (rows && rows[0]) {
+              if (rows && rows[0] && !checkoutPath) {
                 if (rows[0].color_palette && !rows[0].preset) applyPalette(rows[0].color_palette);
                 setThemeColor(
                   (rows[0].color_palette && rows[0].color_palette['500']) ||

@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -143,7 +143,16 @@ export default function CheckoutPage() {
     // Tema claro/escuro do checkout. Fica no <body> (e não no layout) porque o
     // CSS do tema vence por herança as variáveis inline que o tema da
     // plataforma escreve em :root.
-    useEffect(() => {
+    useLayoutEffect(() => {
+        // Cache para o bootstrap do index.html: evita flash de tema/título na
+        // próxima visita, antes mesmo da fetch do produto responder.
+        try {
+            var pathKey = window.location.pathname.replace(/[^a-zA-Z0-9_-]/g, '_');
+            localStorage.setItem('checkout_theme_' + pathKey, checkoutTheme);
+        } catch {}
+        // useLayoutEffect (não useEffect): aplica antes da pintura. Em dev com
+        // StrictMode o cleanup roda entre montagens; usar useEffect deixava um
+        // frame com o tema escuro do painel antes de reaplicar o claro.
         document.body.classList.add('checkout-scope');
         if (checkoutTheme === 'light') {
             document.body.setAttribute('data-checkout-theme', 'light');
@@ -184,7 +193,12 @@ export default function CheckoutPage() {
         if (!product) return;
 
         const previousTitle = document.title;
-        document.title = config.seo.title || product.name;
+        const resolvedTitle = config.seo.title || product.name;
+        document.title = resolvedTitle;
+        try {
+            var pathKey = window.location.pathname.replace(/[^a-zA-Z0-9_-]/g, '_');
+            localStorage.setItem('checkout_title_' + pathKey, resolvedTitle);
+        } catch {}
 
         const managed: Array<{ el: HTMLMetaElement | HTMLLinkElement; previous: string | null }> = [];
 
