@@ -16,11 +16,16 @@ export function CheckoutLayout() {
                     <div className="flex items-center gap-2">
                         {logoUrl ? (
                             <img src={logoUrl} alt={name} className="h-8 w-auto object-contain" />
-                        ) : (
+                        ) : name ? (
                             <>
                                 <GraduationCap className="h-6 w-6 text-primary" />
                                 <span className="font-semibold text-lg">{name}</span>
                             </>
+                        ) : (
+                            // Carregando: o bootstrap do index.html já definiu
+                            // document.title com o nome real; não mostrar nada
+                            // aqui evita o flash "Flow"/GraduationCap antigo.
+                            <span className="h-8" aria-hidden="true" />
                         )}
                     </div>
                     <div className="flex items-center gap-1 text-sm font-medium text-green-600 [body[data-checkout-theme='light']_&]:text-emerald-700">

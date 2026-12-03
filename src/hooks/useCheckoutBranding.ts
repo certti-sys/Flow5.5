@@ -55,12 +55,14 @@ export function useCheckoutBranding(): CheckoutBranding {
     // Nome do site (Personalização) vence o nome do produto no cabeçalho e
     // rodapé — é o que o admin espera ao trocar a identidade da plataforma.
     // Só um título SEO explícito no produto tem prioridade sobre ele.
+    // Enquanto carrega, não mostra "Flow" (nome antigo do PWA): string vazia
+    // evita o flash de identidade errada no header/rodapé.
     name:
       config.seo.title ||
       platform?.page_title ||
       platform?.logo_text ||
       product?.name ||
-      "Flow",
+      "",
     logoUrl:
       config.footer.logo_url ||
       config.logo_url ||

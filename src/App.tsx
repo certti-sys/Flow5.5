@@ -61,7 +61,14 @@ const ThankYouPage = lazy(() => import("./pages/checkout/ThankYou"));
 const CheckoutUpsellPage = lazy(() => import("./pages/checkout/Upsell"));
 
 const RouteFallback = () => (
-  <div className="min-h-screen flex items-center justify-center" role="status" aria-label="Carregando página">
+  <div
+    className="min-h-screen flex items-center justify-center"
+    // No checkout o bootstrap do index.html já define data-checkout-theme;
+    // usar fundo explícito evita o frame escuro enquanto o CSS scoped carrega.
+    style={{ backgroundColor: 'var(--checkout-bg, hsl(var(--background)))' }}
+    role="status"
+    aria-label="Carregando página"
+  >
     <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary" />
   </div>
 );
