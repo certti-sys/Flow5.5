@@ -76,6 +76,7 @@ export default function EmailSettings() {
   const [copiedVar, setCopiedVar] = useState<string | null>(null);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState("config");
 
   const copyVariable = (varName: string) => {
     navigator.clipboard.writeText(varName);
@@ -146,8 +147,7 @@ export default function EmailSettings() {
   // Prévia fiel: a edge usa o mesmo renderEmail do envio. Só dispara quando
   // a aba Templates está aberta e o template já foi carregado do banco.
   useEffect(() => {
-    const activeTab = document.querySelector('[role="tab"][data-state="active"]');
-    if (isLoading || !templates[selectedTemplate]) return;
+    if (activeTab !== "templates" || isLoading || !templates[selectedTemplate]) return;
     let cancelled = false;
     setPreviewLoading(true);
     const timer = setTimeout(async () => {
@@ -164,7 +164,7 @@ export default function EmailSettings() {
       }
     }, 350);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [selectedTemplate, templates, isLoading]);
+  }, [activeTab, selectedTemplate, templates, isLoading]);
 
   const handleSave = () => {
     updateSettings({
@@ -257,7 +257,7 @@ export default function EmailSettings() {
         ))}
       </motion.div>
 
-      <Tabs defaultValue="config" className="space-y-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <div className="glass-card border border-white/10 rounded-[16px] p-[6px]">
           <TabsList className="!flex w-full overflow-x-auto scrollbar-none bg-transparent gap-1">
             <TabsTrigger value="config" className="flex-shrink-0 text-[12px] uppercase tracking-widest font-bold gap-1.5 px-4 py-2.5 rounded-[10px] transition-all data-[state=active]:bg-white/10 data-[state=active]:text-white data-[state=active]:shadow-lg data-[state=inactive]:text-white/60">
