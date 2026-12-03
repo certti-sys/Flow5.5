@@ -1,4 +1,4 @@
-import { Link, Outlet } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 import { GraduationCap, Lock } from "lucide-react";
 import { useCheckoutBranding } from "@/hooks/useCheckoutBranding";
 
@@ -35,14 +35,10 @@ export function CheckoutLayout() {
                 <Outlet />
             </main>
 
-            {/* Footer Minimalista */}
+            {/* Footer Minimalista — os links legais ficam abaixo do botão de
+                pagar (no corpo do checkout); repeti-los aqui é redundante. */}
             <footer className="bg-card border-t py-6 text-center text-sm text-muted-foreground">
                 <p>{footerText || `© ${new Date().getFullYear()} ${name}. Todos os direitos reservados.`}</p>
-                <div className="mt-2 flex justify-center gap-4">
-                    <Link to="/termos" className="hover:text-foreground hover:underline">Termos de Uso</Link>
-                    <Link to="/privacidade" className="hover:text-foreground hover:underline">Política de Privacidade</Link>
-                    <Link to="/lgpd" className="hover:text-foreground hover:underline">LGPD</Link>
-                </div>
             </footer>
         </div>
     );
